@@ -9,6 +9,7 @@ x86/
 # Visual Studio user settings
 *.user
 *.suo
+.vs/
 
 # vcpkg installed packages
 vcpkg_installed/
