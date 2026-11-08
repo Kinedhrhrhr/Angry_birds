@@ -1,0 +1,126 @@
+#pragma once
+#include <SFML/Graphics.hpp>
+#include <box2d/box2d.h>
+#include <deque>
+#include <map>
+#include <memory>
+#include <random>
+#include <string>
+#include <vector>
+
+#include "Clobal.h"
+#include "Entity.h"
+
+class Game
+{
+public:
+    Game();
+    void run();
+
+private:
+    enum class Screen { Menu, Levels, Playing };
+    enum class State { Aiming, Dragging, Flying, Settling, Won, Lost };
+    enum class Icon { Restart, Levels, Next, Pause };
+
+    struct Popup
+    {
+        sf::Vector2f pos;
+        int value;
+        float t;
+    };
+
+    struct Blast
+    {
+        sf::Vector2f pos;
+        float t;
+        float radius;
+    };
+
+    void loadTextures();
+    void startLevel(int index);
+    void resetLevel();
+    void buildLevel();
+    void addStatic(sf::Vector2f center, sf::Vector2f half);
+    void addBox(sf::Vector2f center, sf::Vector2f half, Material material);
+    void addPig(sf::Vector2f center);
+    void launchBird();
+    void useAbility();
+    void detonate();
+    void explode(b2Vec2 center, float radius, float damage, float impulse);
+    void dropEgg();
+    void retireBird();
+    void removeDestroyed();
+    void finish(bool won);
+    void togglePause();
+    int starCount() const;
+    bool nextEnabled() const;
+    int birdsTotal() const;
+    BirdType currentBird() const;
+
+    void handleEvents();
+    void handleClick(sf::Vector2f mouse);
+    void updateDrag();
+    void update(float dt);
+    void render();
+
+    bool drawSprite(const std::string& name, sf::Vector2f pos, sf::Vector2f size, float angle,
+                    sf::Color tint = sf::Color::White);
+    void drawThickLine(sf::Vector2f a, sf::Vector2f b, float thickness, sf::Color color);
+    void drawCircle(sf::Vector2f pos, float r, sf::Color fill, float outline = 0.f);
+    void drawBird(sf::Vector2f pos, float angle, BirdType type, bool flash = false);
+    void drawPig(const Entity& e);
+    void drawBlock(const Entity& e);
+    void drawEgg(const Entity& e);
+    void drawBlasts();
+    void drawTrajectory();
+    void drawHud();
+    void drawPopups();
+    void drawText(sf::Text& text, const std::string& str, sf::Vector2f center);
+    void drawButton(const sf::FloatRect& rect, bool enabled = true);
+    void drawIcon(Icon icon, sf::Vector2f center, bool enabled);
+    void drawStar(sf::Vector2f center, float radius, bool lit);
+    void drawBackground();
+    void drawMenu();
+    void drawLevels();
+    void drawGame();
+    void drawEndScreen();
+    void drawPauseButton();
+    void drawPauseScreen();
+
+    sf::RenderWindow window;
+    sf::Font font;
+    bool hasFont = false;
+    sf::Text hud;
+    sf::Text banner;
+    sf::Text ui;
+    sf::Text popupText;
+    std::map<std::string, sf::Texture> textures;
+
+    std::unique_ptr<b2World> world;
+    ContactListener listener;
+    std::deque<Entity> entities;
+    std::deque<Entity> eggs;
+    std::vector<BirdType> queue;
+    std::vector<Blast> blasts;
+    std::vector<Popup> popups;
+    std::mt19937 rng{std::random_device{}()};
+    Entity birdEntity;
+    b2Body* birdBody = nullptr;
+
+    Screen screen = Screen::Menu;
+    State state = State::Aiming;
+    int level = 0;
+    int bestStars[LEVEL_COUNT] = {};
+    int resultStars = 0;
+    bool paused = false;
+    int starScore[3] = {};
+    int blocksValue = 0;
+    sf::Vector2f dragPos = SLING_POS;
+    int birdsLeft = 0;
+    int pigsAlive = 0;
+    int score = 0;
+    float levelTime = 0.f;
+    float flightTime = 0.f;
+    float settleTimer = 0.f;
+    float stillTimer = 0.f;
+};

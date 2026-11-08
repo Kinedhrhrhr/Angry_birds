@@ -1,0 +1,15 @@
+{
+  "name": "angrybirds",
+  "version": "0.1.0",
+  "dependencies": [
+    "sfml",
+    "box2d"
+  ],
+  "overrides": [
+    {
+      "name": "box2d",
+      "version": "2.4.1"
+    }
+  ],
+  "builtin-baseline": "0699a19d0c6386247ce50d4dedbb8217d484d536"
+}

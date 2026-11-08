@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="AngryBirds/AngryBirds.vcxproj" Id="15df9373-2674-44cd-b73c-16ace93ec67b" />
+</Solution>
