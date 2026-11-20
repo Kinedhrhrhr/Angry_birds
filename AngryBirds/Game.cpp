@@ -95,7 +95,12 @@ void Game::resetLevel()
     world->SetContactListener(&listener);
     listener.enabled = false;
 
-    state = State::Aiming;
+    state = State::Intro;
+    introTimer = 0.f;
+    camCenter = {HOME_X, camGroundY(ZOOM_HOME)};
+    camZoom = ZOOM_HOME;
+    view.setCenter(camCenter);
+    view.setSize({WIDTH * camZoom, HEIGHT * camZoom});
     dragPos = SLING_POS;
     birdsLeft = birdsTotal();
     resultStars = 0;
@@ -212,6 +217,24 @@ void Game::removeDestroyed()
     }
 }
 
+bool Game::calm() const
+{
+    for (const Entity& e : entities)
+    {
+        if (!e.body)
+            continue;
+        if (e.lit || e.body->GetLinearVelocity().Length() > CALM_SPEED ||
+            std::fabs(e.body->GetAngularVelocity()) > CALM_SPEED)
+            return false;
+    }
+    for (const Entity& egg : eggs)
+    {
+        if (egg.body)
+            return false;
+    }
+    return true;
+}
+
 int Game::starCount() const
 {
     int stars = 0;
@@ -248,6 +271,13 @@ void Game::finish(bool won)
 void Game::update(float dt)
 {
     levelTime += dt;
+
+    if (state == State::Intro)
+    {
+        introTimer += dt;
+        if (introTimer >= INTRO_TIME)
+            state = State::Aiming;
+    }
     listener.enabled = levelTime > 1.5f;
 
     for (Entity& e : entities)
@@ -322,7 +352,7 @@ void Game::update(float dt)
             birdBody->GetLinearVelocity().Length() < BIRD_STILL_SPEED && flightTime > 1.f;
         stillTimer = still ? stillTimer + dt : 0.f;
 
-        const bool out = p.x * SCALE < -100.f || p.x * SCALE > WIDTH + 100.f ||
+        const bool out = p.x * SCALE < -100.f || p.x * SCALE > WORLD_W + 100.f ||
                          p.y * SCALE > HEIGHT + 200.f;
 
         if (stillTimer >= BIRD_STAY_TIME || birdEntity.touchTime >= BIRD_ROLL_LIMIT || out ||
@@ -332,7 +362,7 @@ void Game::update(float dt)
     else if (state == State::Settling)
     {
         settleTimer -= dt;
-        if (settleTimer <= 0.f)
+        if (settleTimer <= 0.f && (calm() || settleTimer < -SETTLE_EXTRA))
         {
             if (pigsAlive == 0)
                 finish(true);
@@ -365,6 +395,7 @@ void Game::run()
                 update(STEP);
                 accumulator -= STEP;
             }
+            updateCamera(frame);
         }
         else
         {

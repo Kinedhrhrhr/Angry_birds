@@ -7,6 +7,7 @@ constexpr float SCALE = 40.f;
 constexpr float WIDTH = 1800.f;
 constexpr float HEIGHT = 720.f;
 constexpr float GROUND_TOP = 620.f;
+constexpr float WORLD_W = 2400.f;
 constexpr float GRAVITY = 10.f;
 constexpr float STEP = 1.f / 60.f;
 
@@ -49,6 +50,22 @@ enum class Material { Wood, Stone, Glass, Tnt };
 constexpr int LEVEL_COUNT = 10;
 constexpr int BIRD_BONUS = 3000;
 constexpr float POPUP_TIME = 1.f;
+
+constexpr float ZOOM_HOME = 1.6f;
+constexpr float ZOOM_CLOSE = 0.9f;
+constexpr float ZOOM_FOLLOW = 1.f;
+constexpr float HOME_X = 1200.f;
+constexpr float INTRO_PIGS = 2.4f;
+constexpr float INTRO_SLING = 1.8f;
+constexpr float INTRO_HOME = 1.4f;
+constexpr float INTRO_TIME = INTRO_PIGS + INTRO_SLING + INTRO_HOME;
+constexpr float SETTLE_EXTRA = 4.f;
+constexpr float CALM_SPEED = 0.25f;
+
+inline float camGroundY(float zoom)
+{
+    return GROUND_TOP + 100.f - HEIGHT * zoom / 2.f;
+}
 
 inline std::vector<BirdType> levelRoster(int level)
 {

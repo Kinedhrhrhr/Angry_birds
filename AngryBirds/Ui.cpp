@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <optional>
@@ -30,8 +31,11 @@ static sf::FloatRect endRect(int i)
                          {110.f, 110.f});
 }
 
-void Game::handleClick(sf::Vector2f mouse)
+void Game::handleClick(sf::Vector2i pixel)
 {
+    const sf::Vector2f mouse = window.mapPixelToCoords(pixel, window.getDefaultView());
+    const sf::Vector2f world = window.mapPixelToCoords(pixel, view);
+
     if (screen == Screen::Menu)
     {
         if (menuLevelsRect().contains(mouse))
@@ -80,9 +84,13 @@ void Game::handleClick(sf::Vector2f mouse)
     {
         togglePause();
     }
+    else if (state == State::Intro)
+    {
+        state = State::Aiming;
+    }
     else if (state == State::Aiming)
     {
-        if (length(mouse - SLING_POS) < 40.f)
+        if (length(world - SLING_POS) < 40.f * std::max(1.f, camZoom))
             state = State::Dragging;
     }
     else if (state == State::Flying)
@@ -123,7 +131,7 @@ void Game::handleEvents()
         else if (const auto* press = event->getIf<sf::Event::MouseButtonPressed>())
         {
             if (press->button == sf::Mouse::Button::Left)
-                handleClick(window.mapPixelToCoords(press->position));
+                handleClick(press->position);
         }
         else if (const auto* release = event->getIf<sf::Event::MouseButtonReleased>())
         {

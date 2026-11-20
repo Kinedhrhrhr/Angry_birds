@@ -19,7 +19,7 @@ public:
 
 private:
     enum class Screen { Menu, Levels, Playing };
-    enum class State { Aiming, Dragging, Flying, Settling, Won, Lost };
+    enum class State { Intro, Aiming, Dragging, Flying, Settling, Won, Lost };
     enum class Icon { Restart, Levels, Next, Pause };
 
     struct Popup
@@ -53,12 +53,16 @@ private:
     void finish(bool won);
     void togglePause();
     int starCount() const;
+    bool calm() const;
+    float structureFocus() const;
+    void cameraTarget(sf::Vector2f& center, float& zoom, float& rate) const;
+    void updateCamera(float dt);
     bool nextEnabled() const;
     int birdsTotal() const;
     BirdType currentBird() const;
 
     void handleEvents();
-    void handleClick(sf::Vector2f mouse);
+    void handleClick(sf::Vector2i pixel);
     void updateDrag();
     void update(float dt);
     void render();
@@ -82,12 +86,17 @@ private:
     void drawBackground();
     void drawMenu();
     void drawLevels();
-    void drawGame();
+    void drawWorld();
+    void drawOverlay();
     void drawEndScreen();
     void drawPauseButton();
     void drawPauseScreen();
 
     sf::RenderWindow window;
+    sf::View view;
+    sf::Vector2f camCenter{HOME_X, camGroundY(ZOOM_HOME)};
+    float camZoom = ZOOM_HOME;
+    float introTimer = 0.f;
     sf::Font font;
     bool hasFont = false;
     sf::Text hud;

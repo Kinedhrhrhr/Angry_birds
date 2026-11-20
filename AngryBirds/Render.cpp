@@ -216,7 +216,7 @@ void Game::drawTrajectory()
                                sf::Vector2f(0.f, 0.5f * GRAVITY * SCALE * t * t);
         if (p.y > GROUND_TOP)
             break;
-        drawCircle(p, 3.f, sf::Color(255, 255, 255, 200));
+        drawCircle(p, 3.f * camZoom, sf::Color(255, 255, 255, 200));
     }
 }
 
@@ -236,6 +236,7 @@ void Game::drawPopups()
     if (!hasFont)
         return;
 
+    popupText.setScale({camZoom, camZoom});
     for (const Popup& p : popups)
     {
         const float k = std::clamp(p.t / POPUP_TIME, 0.f, 1.f);
@@ -248,17 +249,17 @@ void Game::drawPopups()
 
 void Game::drawBackground()
 {
-    sf::RectangleShape dirt({WIDTH, HEIGHT - GROUND_TOP});
-    dirt.setPosition({0.f, GROUND_TOP});
+    sf::RectangleShape dirt({10000.f, 3000.f});
+    dirt.setPosition({-4000.f, GROUND_TOP});
     dirt.setFillColor(sf::Color(110, 80, 50));
     window.draw(dirt);
-    sf::RectangleShape grass({WIDTH, 8.f});
-    grass.setPosition({0.f, GROUND_TOP});
+    sf::RectangleShape grass({10000.f, 8.f});
+    grass.setPosition({-4000.f, GROUND_TOP});
     grass.setFillColor(sf::Color(95, 170, 60));
     window.draw(grass);
 }
 
-void Game::drawGame()
+void Game::drawWorld()
 {
     sf::RectangleShape post({12.f, GROUND_TOP - SLING_POS.y - 10.f});
     post.setOrigin({6.f, 0.f});
@@ -276,7 +277,8 @@ void Game::drawGame()
             drawPig(e);
     }
 
-    const bool atSling = state == State::Aiming || state == State::Dragging;
+    const bool atSling =
+        state == State::Intro || state == State::Aiming || state == State::Dragging;
     const int next = birdsTotal() - birdsLeft + (atSling ? 1 : 0);
     float x = SLING_POS.x - 50.f;
     for (int i = next; i < birdsTotal(); ++i)
@@ -315,6 +317,10 @@ void Game::drawGame()
 
     drawBlasts();
     drawPopups();
+}
+
+void Game::drawOverlay()
+{
     drawHud();
 
     if (paused)
@@ -325,17 +331,99 @@ void Game::drawGame()
         drawPauseButton();
 }
 
+float Game::structureFocus() const
+{
+    float lo = 1e9f;
+    float hi = -1e9f;
+    for (const Entity& e : entities)
+    {
+        if (!e.body)
+            continue;
+        const float x = e.body->GetPosition().x * SCALE;
+        lo = std::min(lo, x);
+        hi = std::max(hi, x);
+    }
+    return hi < lo ? 1000.f : (lo + hi) / 2.f;
+}
+
+void Game::cameraTarget(sf::Vector2f& center, float& zoom, float& rate) const
+{
+    const sf::Vector2f home{HOME_X, camGroundY(ZOOM_HOME)};
+
+    switch (state)
+    {
+    case State::Intro:
+        rate = 2.f;
+        if (introTimer < INTRO_PIGS)
+        {
+            center = {structureFocus(), camGroundY(ZOOM_CLOSE)};
+            zoom = ZOOM_CLOSE;
+        }
+        else if (introTimer < INTRO_PIGS + INTRO_SLING)
+        {
+            center = {SLING_POS.x + 250.f, camGroundY(ZOOM_CLOSE)};
+            zoom = ZOOM_CLOSE;
+        }
+        else
+        {
+            center = home;
+            zoom = ZOOM_HOME;
+        }
+        break;
+    case State::Flying:
+        if (birdBody)
+        {
+            const sf::Vector2f p = toScreen(birdBody->GetPosition());
+            center = {std::clamp(p.x, 700.f, 1700.f), std::min(camGroundY(ZOOM_FOLLOW), p.y + 150.f)};
+            zoom = ZOOM_FOLLOW;
+            rate = 6.f;
+        }
+        break;
+    case State::Settling:
+        break;
+    default:
+        center = home;
+        zoom = ZOOM_HOME;
+        rate = 2.5f;
+        break;
+    }
+}
+
+void Game::updateCamera(float dt)
+{
+    sf::Vector2f target = camCenter;
+    float zoom = camZoom;
+    float rate = 2.5f;
+    cameraTarget(target, zoom, rate);
+
+    const float k = 1.f - std::exp(-rate * dt);
+    camCenter += (target - camCenter) * k;
+    camZoom += (zoom - camZoom) * k;
+
+    view.setCenter(camCenter);
+    view.setSize({WIDTH * camZoom, HEIGHT * camZoom});
+}
+
 void Game::render()
 {
     window.clear(sf::Color(135, 206, 235));
-    drawBackground();
 
-    if (screen == Screen::Menu)
-        drawMenu();
-    else if (screen == Screen::Levels)
-        drawLevels();
+    if (screen == Screen::Playing)
+    {
+        window.setView(view);
+        drawBackground();
+        drawWorld();
+        window.setView(window.getDefaultView());
+        drawOverlay();
+    }
     else
-        drawGame();
+    {
+        drawBackground();
+        if (screen == Screen::Menu)
+            drawMenu();
+        else
+            drawLevels();
+    }
 
     window.display();
 }

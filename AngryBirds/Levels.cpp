@@ -7,8 +7,8 @@
 
 void Game::buildLevel()
 {
-    addStatic({WIDTH / 2.f, GROUND_TOP + 20.f}, {WIDTH / 2.f + 100.f, 20.f});
-    addStatic({WIDTH + 10.f, HEIGHT / 2.f}, {10.f, HEIGHT});
+    addStatic({WORLD_W / 2.f, GROUND_TOP + 20.f}, {WORLD_W / 2.f + 400.f, 20.f});
+    addStatic({WORLD_W + 10.f, GROUND_TOP - 400.f}, {10.f, 1000.f});
 
     const float g = GROUND_TOP;
 

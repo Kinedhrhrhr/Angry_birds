@@ -166,7 +166,7 @@ void Game::updateDrag()
     if (state != State::Dragging)
         return;
 
-    const sf::Vector2f mouse = window.mapPixelToCoords(sf::Mouse::getPosition(window));
+    const sf::Vector2f mouse = window.mapPixelToCoords(sf::Mouse::getPosition(window), view);
     sf::Vector2f offset = mouse - SLING_POS;
     const float len = length(offset);
     if (len > MAX_DRAG)
