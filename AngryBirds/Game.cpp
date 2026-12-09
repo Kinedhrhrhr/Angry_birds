@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -84,6 +85,7 @@ void Game::resetLevel()
     eggs.clear();
     blasts.clear();
     popups.clear();
+    feathers.clear();
     paused = false;
     queue = levelRoster(level);
     std::shuffle(queue.begin(), queue.end(), rng);
@@ -101,7 +103,6 @@ void Game::resetLevel()
     camZoom = ZOOM_HOME;
     view.setCenter(camCenter);
     view.setSize({WIDTH * camZoom, HEIGHT * camZoom});
-    dragPos = SLING_POS;
     birdsLeft = birdsTotal();
     resultStars = 0;
     pigsAlive = 0;
@@ -113,6 +114,7 @@ void Game::resetLevel()
 
     blocksValue = 0;
     buildLevel();
+    dragPos = slingPos;
 
     const int pigsValue = pigsAlive * 5000;
     starScore[0] = pigsValue;
@@ -174,13 +176,15 @@ void Game::addPig(sf::Vector2f center)
     bd.position = toWorld(center);
     bd.userData.pointer = reinterpret_cast<std::uintptr_t>(&e);
     e.body = world->CreateBody(&bd);
+    e.body->SetAngularDamping(5.f);
+    e.body->SetLinearDamping(0.5f);
 
     b2CircleShape shape;
     shape.m_radius = PIG_R / SCALE;
     b2FixtureDef fd;
     fd.shape = &shape;
     fd.density = 1.f;
-    fd.friction = 0.5f;
+    fd.friction = 0.9f;
     fd.restitution = 0.1f;
     e.body->CreateFixture(&fd);
 
@@ -235,6 +239,24 @@ bool Game::calm() const
     return true;
 }
 
+float Game::groundAt(float x) const
+{
+    if (terrain.empty())
+        return GROUND_TOP;
+    if (x <= terrain.front().x)
+        return terrain.front().y;
+    for (std::size_t i = 1; i < terrain.size(); ++i)
+    {
+        if (x <= terrain[i].x)
+        {
+            const sf::Vector2f a = terrain[i - 1];
+            const sf::Vector2f b = terrain[i];
+            return a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x);
+        }
+    }
+    return terrain.back().y;
+}
+
 int Game::starCount() const
 {
     int stars = 0;
@@ -252,7 +274,7 @@ void Game::togglePause()
     if (paused && state == State::Dragging)
     {
         state = State::Aiming;
-        dragPos = SLING_POS;
+        dragPos = slingPos;
     }
 }
 
@@ -289,6 +311,18 @@ void Game::update(float dt)
     listener.clear();
     world->Step(dt, 8, 3);
     removeDestroyed();
+
+    for (Feather& f : feathers)
+    {
+        f.t += dt;
+        f.vel.y += 500.f * dt;
+        f.vel *= 1.f - 1.5f * dt;
+        f.pos += f.vel * dt;
+        f.angle += f.spin * dt;
+    }
+    feathers.erase(std::remove_if(feathers.begin(), feathers.end(),
+                                  [](const Feather& f) { return f.t > FEATHER_TIME; }),
+                   feathers.end());
 
     for (Popup& p : popups)
         p.t += dt;
@@ -352,7 +386,7 @@ void Game::update(float dt)
             birdBody->GetLinearVelocity().Length() < BIRD_STILL_SPEED && flightTime > 1.f;
         stillTimer = still ? stillTimer + dt : 0.f;
 
-        const bool out = p.x * SCALE < -100.f || p.x * SCALE > WORLD_W + 100.f ||
+        const bool out = p.x * SCALE < LEFT_WALL_X - 200.f || p.x * SCALE > RIGHT_WALL_X + 200.f ||
                          p.y * SCALE > HEIGHT + 200.f;
 
         if (stillTimer >= BIRD_STAY_TIME || birdEntity.touchTime >= BIRD_ROLL_LIMIT || out ||
@@ -370,7 +404,7 @@ void Game::update(float dt)
                 finish(false);
             else
             {
-                dragPos = SLING_POS;
+                dragPos = slingPos;
                 state = State::Aiming;
             }
         }

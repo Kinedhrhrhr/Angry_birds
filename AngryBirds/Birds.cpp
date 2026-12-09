@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 
 #include "Game.h"
@@ -6,11 +7,11 @@
 
 void Game::launchBird()
 {
-    const sf::Vector2f pull = SLING_POS - dragPos;
+    const sf::Vector2f pull = slingPos - dragPos;
     if (length(pull) < 12.f)
     {
         state = State::Aiming;
-        dragPos = SLING_POS;
+        dragPos = slingPos;
         return;
     }
 
@@ -35,6 +36,7 @@ void Game::launchBird()
     fd.filter.groupIndex = -1;
     b2CircleShape circle;
     b2PolygonShape triangle;
+    b2PolygonShape eggPoly;
     if (spec.triangle)
     {
         const float r = spec.radius / SCALE;
@@ -42,6 +44,15 @@ void Game::launchBird()
                                b2Vec2(-0.5f * r, -0.866f * r)};
         triangle.Set(pts, 3);
         fd.shape = &triangle;
+    }
+    else if (spec.eggShape)
+    {
+        const std::vector<sf::Vector2f> outline = eggOutline(0.88f * spec.radius, spec.radius);
+        b2Vec2 pts[8];
+        for (int i = 0; i < 8; ++i)
+            pts[i] = toWorld(outline[static_cast<std::size_t>(i)]);
+        eggPoly.Set(pts, 8);
+        fd.shape = &eggPoly;
     }
     else
     {
@@ -60,8 +71,30 @@ void Game::launchBird()
     state = State::Flying;
 }
 
+void Game::spawnFeathers(sf::Vector2f pos, sf::Color color, int count)
+{
+    std::uniform_real_distribution<float> angle(0.f, 6.2832f);
+    std::uniform_real_distribution<float> speed(120.f, 380.f);
+    std::uniform_real_distribution<float> spin(-8.f, 8.f);
+
+    for (int i = 0; i < count; ++i)
+    {
+        const float a = angle(rng);
+        const float v = speed(rng);
+        sf::Color c = color;
+        if (i % 3 == 0)
+        {
+            c = sf::Color(static_cast<std::uint8_t>((color.r + 255) / 2),
+                          static_cast<std::uint8_t>((color.g + 255) / 2),
+                          static_cast<std::uint8_t>((color.b + 255) / 2));
+        }
+        feathers.push_back({pos, {std::cos(a) * v, std::sin(a) * v - 120.f}, angle(rng), spin(rng), 0.f, c});
+    }
+}
+
 void Game::retireBird()
 {
+    spawnFeathers(toScreen(birdBody->GetPosition()), birdSpec(birdEntity.bird).color, FEATHER_COUNT);
     world->DestroyBody(birdBody);
     birdBody = nullptr;
     birdEntity.body = nullptr;
@@ -112,8 +145,12 @@ void Game::dropEgg()
     bd.userData.pointer = reinterpret_cast<std::uintptr_t>(&e);
     e.body = world->CreateBody(&bd);
 
-    b2CircleShape shape;
-    shape.m_radius = EGG_R / SCALE;
+    const std::vector<sf::Vector2f> outline = eggOutline(EGG_R * 0.78f, EGG_R);
+    b2Vec2 pts[8];
+    for (int i = 0; i < 8; ++i)
+        pts[i] = toWorld(outline[static_cast<std::size_t>(i)]);
+    b2PolygonShape shape;
+    shape.Set(pts, 8);
     b2FixtureDef fd;
     fd.shape = &shape;
     fd.density = 2.f;
@@ -123,7 +160,8 @@ void Game::dropEgg()
     e.body->CreateFixture(&fd);
     e.body->SetLinearVelocity(b2Vec2(v.x * 0.3f, 2.f));
 
-    birdBody->SetLinearVelocity(b2Vec2(v.x, v.y - WHITE_LIFT));
+    spawnFeathers(toScreen(p), birdSpec(BirdType::White).color, FEATHER_COUNT / 2);
+    birdBody->SetLinearVelocity(b2Vec2(v.x, std::min(v.y, 0.f) - WHITE_LIFT));
 }
 
 void Game::explode(b2Vec2 center, float radius, float damage, float impulse)
@@ -167,11 +205,11 @@ void Game::updateDrag()
         return;
 
     const sf::Vector2f mouse = window.mapPixelToCoords(sf::Mouse::getPosition(window), view);
-    sf::Vector2f offset = mouse - SLING_POS;
+    sf::Vector2f offset = mouse - slingPos;
     const float len = length(offset);
     if (len > MAX_DRAG)
         offset *= MAX_DRAG / len;
 
-    dragPos = SLING_POS + offset;
-    dragPos.y = std::min(dragPos.y, GROUND_TOP - birdHalfHeight(birdSpec(currentBird())) - 2.f);
+    dragPos = slingPos + offset;
+    dragPos.y = std::min(dragPos.y, slingGround - birdHalfHeight(birdSpec(currentBird())) - 2.f);
 }

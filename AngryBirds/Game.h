@@ -29,6 +29,16 @@ private:
         float t;
     };
 
+    struct Feather
+    {
+        sf::Vector2f pos;
+        sf::Vector2f vel;
+        float angle;
+        float spin;
+        float t;
+        sf::Color color;
+    };
+
     struct Blast
     {
         sf::Vector2f pos;
@@ -49,10 +59,12 @@ private:
     void explode(b2Vec2 center, float radius, float damage, float impulse);
     void dropEgg();
     void retireBird();
+    void spawnFeathers(sf::Vector2f pos, sf::Color color, int count);
     void removeDestroyed();
     void finish(bool won);
     void togglePause();
     int starCount() const;
+    float groundAt(float x) const;
     bool calm() const;
     float structureFocus() const;
     void cameraTarget(sf::Vector2f& center, float& zoom, float& rate) const;
@@ -76,6 +88,7 @@ private:
     void drawBlock(const Entity& e);
     void drawEgg(const Entity& e);
     void drawBlasts();
+    void drawFeathers();
     void drawTrajectory();
     void drawHud();
     void drawPopups();
@@ -84,6 +97,7 @@ private:
     void drawIcon(Icon icon, sf::Vector2f center, bool enabled);
     void drawStar(sf::Vector2f center, float radius, bool lit);
     void drawBackground();
+    void drawTerrain();
     void drawMenu();
     void drawLevels();
     void drawWorld();
@@ -112,6 +126,7 @@ private:
     std::vector<BirdType> queue;
     std::vector<Blast> blasts;
     std::vector<Popup> popups;
+    std::vector<Feather> feathers;
     std::mt19937 rng{std::random_device{}()};
     Entity birdEntity;
     b2Body* birdBody = nullptr;
@@ -124,7 +139,10 @@ private:
     bool paused = false;
     int starScore[3] = {};
     int blocksValue = 0;
-    sf::Vector2f dragPos = SLING_POS;
+    sf::Vector2f slingPos{320.f, 500.f};
+    float slingGround = GROUND_TOP;
+    std::vector<sf::Vector2f> terrain;
+    sf::Vector2f dragPos{320.f, 500.f};
     int birdsLeft = 0;
     int pigsAlive = 0;
     int score = 0;

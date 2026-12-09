@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -59,12 +60,16 @@ void Game::drawBird(sf::Vector2f pos, float angle, BirdType type, bool flash)
     if (spec.triangle)
     {
         const sf::Vector2f center = pos + rotated({0.25f * r, 0.f}, angle);
-        if (drawSprite(spec.texture, center, {1.5f * r, 1.732f * r}, angle, tint))
+        if (drawSprite(spec.texture, center,
+                       {1.5f * r * YELLOW_ART_SCALE, 1.732f * r * YELLOW_ART_SCALE}, angle, tint))
             return;
     }
-    else if (drawSprite(spec.texture, pos, {2.f * r, 2.f * r}, angle, tint))
+    else
     {
-        return;
+        const sf::Vector2f artSize =
+            spec.eggShape ? sf::Vector2f(1.76f * r, 2.f * r) : sf::Vector2f(2.f * r, 2.f * r);
+        if (drawSprite(spec.texture, pos, artSize, angle, tint))
+            return;
     }
 
     const sf::Color fill = flash ? sf::Color(255, 255, 255) : spec.color;
@@ -81,15 +86,30 @@ void Game::drawBird(sf::Vector2f pos, float angle, BirdType type, bool flash)
         tri.setOutlineThickness(-2.f);
         window.draw(tri);
     }
+    else if (spec.eggShape)
+    {
+        const std::vector<sf::Vector2f> outline = eggOutline(0.88f * r, r);
+        sf::ConvexShape body(outline.size());
+        for (std::size_t i = 0; i < outline.size(); ++i)
+            body.setPoint(i, outline[i]);
+        body.setPosition(pos);
+        body.setRotation(sf::radians(angle));
+        body.setFillColor(fill);
+        body.setOutlineColor(sf::Color(40, 30, 30));
+        body.setOutlineThickness(-2.f);
+        window.draw(body);
+    }
     else
     {
         drawCircle(pos, r, fill, 2.f);
     }
 
     const sf::Vector2f beakOffset =
-        spec.triangle ? sf::Vector2f(0.55f * r, 0.f) : sf::Vector2f(r - 1.f, 4.f * k);
+        spec.triangle ? sf::Vector2f(0.55f * r, 0.f)
+                      : (spec.eggShape ? sf::Vector2f(0.7f * r, 3.f * k) : sf::Vector2f(r - 1.f, 4.f * k));
     const sf::Vector2f eyeOffset =
-        spec.triangle ? sf::Vector2f(0.05f * r, -0.22f * r) : sf::Vector2f(5.f * k, -5.f * k);
+        spec.triangle ? sf::Vector2f(0.05f * r, -0.22f * r)
+                      : (spec.eggShape ? sf::Vector2f(4.f * k, -5.f * k) : sf::Vector2f(5.f * k, -5.f * k));
 
     sf::CircleShape beak(5.f * k, 3);
     beak.setOrigin({5.f * k, 5.f * k});
@@ -178,18 +198,37 @@ void Game::drawEgg(const Entity& e)
     const sf::Vector2f pos = toScreen(e.body->GetPosition());
     const float angle = e.body->GetAngle();
 
-    if (drawSprite("egg", pos, {2.f * EGG_R * 0.85f, 2.f * EGG_R}, angle))
+    if (drawSprite("egg", pos, {2.f * EGG_R * 0.78f, 2.f * EGG_R}, angle))
         return;
 
-    sf::CircleShape c(EGG_R);
-    c.setOrigin({EGG_R, EGG_R});
-    c.setScale({0.85f, 1.f});
+    const std::vector<sf::Vector2f> outline = eggOutline(EGG_R * 0.78f, EGG_R);
+    sf::ConvexShape c(outline.size());
+    for (std::size_t i = 0; i < outline.size(); ++i)
+        c.setPoint(i, outline[i]);
     c.setPosition(pos);
     c.setRotation(sf::radians(angle));
     c.setFillColor(sf::Color(250, 250, 240));
     c.setOutlineColor(sf::Color(40, 30, 30));
     c.setOutlineThickness(-2.f);
     window.draw(c);
+}
+
+void Game::drawFeathers()
+{
+    for (const Feather& f : feathers)
+    {
+        const float k = std::clamp(f.t / FEATHER_TIME, 0.f, 1.f);
+        sf::Color c = f.color;
+        c.a = static_cast<std::uint8_t>(255.f * (1.f - k));
+
+        sf::CircleShape feather(8.f);
+        feather.setOrigin({8.f, 8.f});
+        feather.setScale({camZoom, 0.3f * camZoom});
+        feather.setPosition(f.pos);
+        feather.setRotation(sf::radians(f.angle));
+        feather.setFillColor(c);
+        window.draw(feather);
+    }
 }
 
 void Game::drawBlasts()
@@ -208,13 +247,13 @@ void Game::drawTrajectory()
     if (state != State::Dragging)
         return;
 
-    const sf::Vector2f v = (SLING_POS - dragPos) * LAUNCH_POWER;
+    const sf::Vector2f v = (slingPos - dragPos) * LAUNCH_POWER;
     for (int i = 1; i <= 14; ++i)
     {
         const float t = static_cast<float>(i) * 0.12f;
         const sf::Vector2f p = dragPos + v * (SCALE * t) +
                                sf::Vector2f(0.f, 0.5f * GRAVITY * SCALE * t * t);
-        if (p.y > GROUND_TOP)
+        if (p.y > groundAt(p.x))
             break;
         drawCircle(p, 3.f * camZoom, sf::Color(255, 255, 255, 200));
     }
@@ -247,6 +286,33 @@ void Game::drawPopups()
     }
 }
 
+void Game::drawTerrain()
+{
+    if (terrain.size() < 2)
+        return;
+
+    sf::VertexArray dirt(sf::PrimitiveType::TriangleStrip, terrain.size() * 2);
+    sf::VertexArray grass(sf::PrimitiveType::TriangleStrip, terrain.size() * 2);
+    const sf::Color dirtColor(110, 80, 50);
+    const sf::Color grassColor(95, 170, 60);
+
+    for (std::size_t i = 0; i < terrain.size(); ++i)
+    {
+        const sf::Vector2f p = terrain[i];
+        dirt[i * 2].position = p;
+        dirt[i * 2].color = dirtColor;
+        dirt[i * 2 + 1].position = {p.x, 1500.f};
+        dirt[i * 2 + 1].color = dirtColor;
+        grass[i * 2].position = p;
+        grass[i * 2].color = grassColor;
+        grass[i * 2 + 1].position = {p.x, p.y + 8.f};
+        grass[i * 2 + 1].color = grassColor;
+    }
+
+    window.draw(dirt);
+    window.draw(grass);
+}
+
 void Game::drawBackground()
 {
     sf::RectangleShape dirt({10000.f, 3000.f});
@@ -261,9 +327,9 @@ void Game::drawBackground()
 
 void Game::drawWorld()
 {
-    sf::RectangleShape post({12.f, GROUND_TOP - SLING_POS.y - 10.f});
+    sf::RectangleShape post({12.f, slingGround - slingPos.y - 10.f});
     post.setOrigin({6.f, 0.f});
-    post.setPosition({SLING_POS.x, SLING_POS.y + 10.f});
+    post.setPosition({slingPos.x, slingPos.y + 10.f});
     post.setFillColor(sf::Color(90, 60, 30));
     window.draw(post);
 
@@ -280,21 +346,21 @@ void Game::drawWorld()
     const bool atSling =
         state == State::Intro || state == State::Aiming || state == State::Dragging;
     const int next = birdsTotal() - birdsLeft + (atSling ? 1 : 0);
-    float x = SLING_POS.x - 50.f;
+    float x = slingPos.x - 50.f;
     for (int i = next; i < birdsTotal(); ++i)
     {
         const BirdSpec& waiting = birdSpec(queue[i]);
         const float leftReach = waiting.triangle ? 0.5f * waiting.radius : waiting.radius;
         const float cx = x - waiting.radius;
-        drawBird({cx, GROUND_TOP - birdHalfHeight(waiting)}, 0.f, queue[i]);
+        drawBird({cx, slingGround - birdHalfHeight(waiting)}, 0.f, queue[i]);
         x = cx - leftReach - 14.f;
     }
 
-    const sf::Vector2f leftFork{SLING_POS.x - 8.f, SLING_POS.y};
-    const sf::Vector2f rightFork{SLING_POS.x + 8.f, SLING_POS.y};
+    const sf::Vector2f leftFork{slingPos.x - 8.f, slingPos.y};
+    const sf::Vector2f rightFork{slingPos.x + 8.f, slingPos.y};
     if (atSling)
     {
-        const sf::Vector2f pos = (state == State::Dragging) ? dragPos : SLING_POS;
+        const sf::Vector2f pos = (state == State::Dragging) ? dragPos : slingPos;
         const sf::Color band(60, 30, 20);
         drawThickLine(leftFork, pos, 5.f, band);
         drawBird(pos, 0.f, currentBird());
@@ -316,6 +382,7 @@ void Game::drawWorld()
     }
 
     drawBlasts();
+    drawFeathers();
     drawPopups();
 }
 
@@ -361,7 +428,7 @@ void Game::cameraTarget(sf::Vector2f& center, float& zoom, float& rate) const
         }
         else if (introTimer < INTRO_PIGS + INTRO_SLING)
         {
-            center = {SLING_POS.x + 250.f, camGroundY(ZOOM_CLOSE)};
+            center = {slingPos.x + 250.f, camGroundY(ZOOM_CLOSE)};
             zoom = ZOOM_CLOSE;
         }
         else
@@ -374,7 +441,8 @@ void Game::cameraTarget(sf::Vector2f& center, float& zoom, float& rate) const
         if (birdBody)
         {
             const sf::Vector2f p = toScreen(birdBody->GetPosition());
-            center = {std::clamp(p.x, 700.f, 1700.f), std::min(camGroundY(ZOOM_FOLLOW), p.y + 150.f)};
+            center = {std::clamp(p.x, LEFT_WALL_X - 40.f + WIDTH * ZOOM_FOLLOW / 2.f,
+                                         RIGHT_WALL_X + 40.f - WIDTH * ZOOM_FOLLOW / 2.f), std::min(camGroundY(ZOOM_FOLLOW), p.y + 150.f)};
             zoom = ZOOM_FOLLOW;
             rate = 6.f;
         }
@@ -411,18 +479,19 @@ void Game::render()
     if (screen == Screen::Playing)
     {
         window.setView(view);
-        drawBackground();
+        drawTerrain();
         drawWorld();
         window.setView(window.getDefaultView());
         drawOverlay();
     }
-    else
+    else if (screen == Screen::Menu)
     {
         drawBackground();
-        if (screen == Screen::Menu)
-            drawMenu();
-        else
-            drawLevels();
+        drawMenu();
+    }
+    else
+    {
+        drawLevels();
     }
 
     window.display();

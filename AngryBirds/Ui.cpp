@@ -90,7 +90,7 @@ void Game::handleClick(sf::Vector2i pixel)
     }
     else if (state == State::Aiming)
     {
-        if (length(world - SLING_POS) < 40.f * std::max(1.f, camZoom))
+        if (length(world - slingPos) < 40.f * std::max(1.f, camZoom))
             state = State::Dragging;
     }
     else if (state == State::Flying)
