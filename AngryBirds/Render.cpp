@@ -1,4 +1,4 @@
-#include <algorithm>
+    #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -56,7 +56,7 @@ bool Game::drawSprite(const std::string& name, sf::Vector2f pos, sf::Vector2f si
     sf::Sprite sprite(*tex);
     sprite.setOrigin(texSize / 2.f);
     sprite.setScale({size.x / texSize.x, size.y / texSize.y});
-    sprite.setPosition(pos);
+    sprite.setPosition(pos);        
     sprite.setRotation(sf::radians(angle));
     sprite.setColor(tint);
     window.draw(sprite);

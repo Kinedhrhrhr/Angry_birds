@@ -5,7 +5,7 @@
 #include <vector>
 
 constexpr float SCALE = 40.f;
-constexpr float WIDTH = 1800.f;
+constexpr float WIDTH = 2000.f;
 constexpr float HEIGHT = 720.f;
 constexpr float GROUND_TOP = 620.f;
 constexpr float LEFT_WALL_X = -200.f;
