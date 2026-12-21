@@ -1,0 +1,33 @@
+{
+  "name": "Stairway",
+  "background": "bg_game",
+  "shuffleBirds": true,
+  "sling": {"x": 300, "ground": 560},
+  "birds": ["red", "yellow", "black", "white", "bigred"],
+  "terrain": [[-400, 420, 560], [700, 820, 430], [1000, 1120, 610], [1500, 1900, 620], [2000, 2800, 540]],
+  "objects": [
+    {"type": "block", "material": "stone", "x": 1530, "y": 595, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1580, "y": 595, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1580, "y": 545, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1630, "y": 595, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1630, "y": 545, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1630, "y": 495, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1680, "y": 595, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1680, "y": 545, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1680, "y": 495, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1680, "y": 445, "w": 50, "h": 50, "angle": 0},
+    {"type": "pig", "x": 1530, "y": 544},
+    {"type": "pig", "x": 1630, "y": 444},
+    {"type": "pig", "x": 1680, "y": 394},
+    {"type": "block", "material": "tnt", "x": 1750, "y": 600, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1810, "y": 580, "w": 20, "h": 80, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1890, "y": 580, "w": 20, "h": 80, "angle": 0},
+    {"type": "block", "material": "glass", "x": 1850, "y": 530, "w": 120, "h": 20, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1810, "y": 480, "w": 20, "h": 80, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1890, "y": 480, "w": 20, "h": 80, "angle": 0},
+    {"type": "block", "material": "glass", "x": 1850, "y": 430, "w": 120, "h": 20, "angle": 0},
+    {"type": "pig", "x": 1850, "y": 494},
+    {"type": "pig", "x": 1850, "y": 394},
+    {"type": "pig", "x": 1940, "y": 594}
+  ]
+}

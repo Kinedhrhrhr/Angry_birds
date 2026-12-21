@@ -1,0 +1,29 @@
+{
+  "name": "The Bridge",
+  "background": "bg_game",
+  "shuffleBirds": true,
+  "sling": {"x": 300, "ground": 520},
+  "birds": ["red", "yellow", "black", "white", "bigred"],
+  "terrain": [[-400, 400, 520], [800, 950, 660], [1350, 1710, 620], [1770, 2800, 500]],
+  "objects": [
+    {"type": "block", "material": "stone", "x": 1450, "y": 600, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1450, "y": 560, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1450, "y": 520, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1650, "y": 600, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1650, "y": 560, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1650, "y": 520, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1550, "y": 490, "w": 240, "h": 20, "angle": 0},
+    {"type": "block", "material": "tnt", "x": 1500, "y": 600, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "tnt", "x": 1600, "y": 600, "w": 40, "h": 40, "angle": 0},
+    {"type": "pig", "x": 1550, "y": 594},
+    {"type": "pig", "x": 1510, "y": 454},
+    {"type": "pig", "x": 1590, "y": 454},
+    {"type": "block", "material": "glass", "x": 1850, "y": 480, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "glass", "x": 1850, "y": 440, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "glass", "x": 1850, "y": 400, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1850, "y": 370, "w": 120, "h": 20, "angle": 0},
+    {"type": "pig", "x": 1850, "y": 334},
+    {"type": "block", "material": "stone", "x": 1895, "y": 345, "w": 30, "h": 30, "angle": 0},
+    {"type": "pig", "x": 1910, "y": 474}
+  ]
+}

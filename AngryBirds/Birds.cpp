@@ -21,6 +21,7 @@ void Game::launchBird()
     birdEntity = Entity{};
     birdEntity.kind = Kind::Bird;
     birdEntity.bird = type;
+    birdEntity.hp = birdEntity.maxHp = BIRD_HP;
     birdEntity.charges = (type == BirdType::White) ? WHITE_EGGS : 0;
 
     b2BodyDef bd;
@@ -37,7 +38,21 @@ void Game::launchBird()
     b2CircleShape circle;
     b2PolygonShape triangle;
     b2PolygonShape eggPoly;
-    if (spec.triangle)
+    const BirdHull* hull = resources.hull(type);
+    b2PolygonShape hullPoly;
+    if (hull)
+    {
+        b2Vec2 pts[8];
+        int n = 0;
+        for (const sf::Vector2f& p : hull->pts)
+        {
+            if (n < 8)
+                pts[n++] = toWorld(p);
+        }
+        hullPoly.Set(pts, n);
+        fd.shape = &hullPoly;
+    }
+    else if (spec.triangle)
     {
         const float r = spec.radius / SCALE;
         const b2Vec2 pts[3] = {b2Vec2(r, 0.f), b2Vec2(-0.5f * r, 0.866f * r),
@@ -66,6 +81,7 @@ void Game::launchBird()
     birdBody->SetLinearVelocity(b2Vec2(pull.x * LAUNCH_POWER, pull.y * LAUNCH_POWER));
 
     --birdsLeft;
+    playSound("sfx_launch");
     flightTime = 0.f;
     stillTimer = 0.f;
     state = State::Flying;
@@ -88,7 +104,44 @@ void Game::spawnFeathers(sf::Vector2f pos, sf::Color color, int count)
                           static_cast<std::uint8_t>((color.g + 255) / 2),
                           static_cast<std::uint8_t>((color.b + 255) / 2));
         }
-        feathers.push_back({pos, {std::cos(a) * v, std::sin(a) * v - 120.f}, angle(rng), spin(rng), 0.f, c});
+        particles.push_back({Particle::Kind::Feather, pos, {std::cos(a) * v, std::sin(a) * v - 120.f},
+                             angle(rng), spin(rng), 0.f, FEATHER_TIME, 8.f, c});
+    }
+}
+
+void Game::spawnDebris(sf::Vector2f pos, sf::Color color, int count)
+{
+    std::uniform_real_distribution<float> angle(0.f, 6.2832f);
+    std::uniform_real_distribution<float> speed(80.f, 320.f);
+    std::uniform_real_distribution<float> spin(-12.f, 12.f);
+    std::uniform_real_distribution<float> size(3.f, 6.f);
+
+    for (int i = 0; i < count; ++i)
+    {
+        const float a = angle(rng);
+        const float v = speed(rng);
+        sf::Color c = color;
+        c.a = 255;
+        particles.push_back({Particle::Kind::Debris, pos, {std::cos(a) * v, std::sin(a) * v - 160.f},
+                             angle(rng), spin(rng), 0.f, DEBRIS_TIME, size(rng), c});
+    }
+}
+
+void Game::spawnDust(sf::Vector2f pos, sf::Color color, int count)
+{
+    std::uniform_real_distribution<float> angle(0.f, 6.2832f);
+    std::uniform_real_distribution<float> speed(10.f, 90.f);
+    std::uniform_real_distribution<float> offset(-12.f, 12.f);
+    std::uniform_real_distribution<float> size(10.f, 18.f);
+
+    for (int i = 0; i < count; ++i)
+    {
+        const float a = angle(rng);
+        const float v = speed(rng);
+        sf::Color c = color;
+        c.a = 255;
+        particles.push_back({Particle::Kind::Dust, pos + sf::Vector2f(offset(rng), offset(rng)),
+                             {std::cos(a) * v, std::sin(a) * v}, 0.f, 0.f, 0.f, DUST_TIME, size(rng), c});
     }
 }
 
@@ -123,7 +176,10 @@ void Game::useAbility()
     birdEntity.abilityUsed = true;
 
     if (birdEntity.bird == BirdType::Yellow)
+    {
         birdBody->SetLinearVelocity(YELLOW_BOOST * birdBody->GetLinearVelocity());
+        birdBody->SetGravityScale(0.f);
+    }
     else if (birdEntity.bird == BirdType::Black)
         detonate();
 }
@@ -164,35 +220,6 @@ void Game::dropEgg()
     birdBody->SetLinearVelocity(b2Vec2(v.x, std::min(v.y, 0.f) - WHITE_LIFT));
 }
 
-void Game::explode(b2Vec2 center, float radius, float damage, float impulse)
-{
-    for (Entity& e : entities)
-    {
-        if (!e.body)
-            continue;
-
-        b2Vec2 d = e.body->GetPosition() - center;
-        const float dist = d.Length();
-        if (dist >= radius)
-            continue;
-
-        const float k = 1.f - dist / radius;
-        if (dist > 1e-4f)
-            d *= 1.f / dist;
-        else
-            d.Set(0.f, -1.f);
-
-        float mult = 1.f;
-        if (e.kind == Kind::Block)
-            mult = materialSpec(e.material).damageTaken;
-
-        e.hp -= damage * k * mult;
-        e.body->ApplyLinearImpulseToCenter(impulse * k * d, true);
-    }
-
-    blasts.push_back({toScreen(center), 0.f, radius});
-}
-
 void Game::detonate()
 {
     explode(birdBody->GetPosition(), BOMB_RADIUS, BOMB_DAMAGE, BOMB_IMPULSE);
@@ -211,5 +238,5 @@ void Game::updateDrag()
         offset *= MAX_DRAG / len;
 
     dragPos = slingPos + offset;
-    dragPos.y = std::min(dragPos.y, slingGround - birdHalfHeight(birdSpec(currentBird())) - 2.f);
+    dragPos.y = std::min(dragPos.y, slingGround - birdBounds(currentBird()).halfH - 2.f);
 }

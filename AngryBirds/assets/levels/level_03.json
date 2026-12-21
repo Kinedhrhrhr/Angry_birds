@@ -1,0 +1,27 @@
+{
+  "name": "Three Towers",
+  "background": "bg_game",
+  "shuffleBirds": true,
+  "sling": {"x": 320, "ground": 620},
+  "birds": ["red", "yellow", "yellow", "black"],
+  "terrain": [[-400, 450, 620], [620, 760, 480], [900, 1290, 620], [1370, 1500, 530], [1570, 2800, 640]],
+  "objects": [
+    {"type": "block", "material": "wood", "x": 1230, "y": 600, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1230, "y": 560, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1230, "y": 520, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "glass", "x": 1230, "y": 490, "w": 100, "h": 20, "angle": 0},
+    {"type": "pig", "x": 1230, "y": 454},
+    {"type": "block", "material": "stone", "x": 1390, "y": 490, "w": 20, "h": 80, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1470, "y": 490, "w": 20, "h": 80, "angle": 0},
+    {"type": "block", "material": "glass", "x": 1430, "y": 440, "w": 120, "h": 20, "angle": 0},
+    {"type": "pig", "x": 1430, "y": 504},
+    {"type": "pig", "x": 1430, "y": 404},
+    {"type": "block", "material": "stone", "x": 1610, "y": 620, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1650, "y": 620, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1610, "y": 580, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1650, "y": 580, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1610, "y": 540, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1650, "y": 540, "w": 40, "h": 40, "angle": 0},
+    {"type": "pig", "x": 1630, "y": 494}
+  ]
+}

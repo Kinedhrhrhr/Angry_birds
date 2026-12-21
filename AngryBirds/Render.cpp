@@ -7,15 +7,53 @@
 #include "Game.h"
 #include "Utils.h"
 
+bool Game::drawState(const std::string& base, bool hurt, sf::Vector2f pos, sf::Vector2f size,
+                     float angle, sf::Color tint)
+{
+    if (hurt && (drawSprite(base + "_hurt", pos, size, angle, tint) ||
+                 drawSprite(base + "_3", pos, size, angle, tint)))
+        return true;
+
+    sf::Color color = tint;
+    if (hurt)
+    {
+        color = sf::Color(static_cast<std::uint8_t>(tint.r * 0.65f), static_cast<std::uint8_t>(tint.g * 0.65f),
+                          static_cast<std::uint8_t>(tint.b * 0.65f), tint.a);
+    }
+    return drawSprite(base, pos, size, angle, color) || drawSprite(base + "_1", pos, size, angle, color);
+}
+
+bool Game::drawTiled(const std::string& base, bool hurt, sf::Vector2f pos, sf::Vector2f size,
+                     float angle, sf::Color tint)
+{
+    const bool horizontal = size.x >= size.y;
+    const float shortSide = horizontal ? size.y : size.x;
+    const float longSide = horizontal ? size.x : size.y;
+    const int count = std::max(1, static_cast<int>(std::lround(longSide / shortSide)));
+    const float tile = longSide / static_cast<float>(count);
+    const sf::Vector2f tileSize =
+        horizontal ? sf::Vector2f(tile + 0.6f, size.y) : sf::Vector2f(size.x, tile + 0.6f);
+
+    bool drawn = false;
+    for (int i = 0; i < count; ++i)
+    {
+        const float offset = (static_cast<float>(i) + 0.5f) * tile - longSide / 2.f;
+        const sf::Vector2f local = horizontal ? sf::Vector2f(offset, 0.f) : sf::Vector2f(0.f, offset);
+        if (drawState(base, hurt, pos + rotated(local, angle), tileSize, angle, tint))
+            drawn = true;
+    }
+    return drawn;
+}
+
 bool Game::drawSprite(const std::string& name, sf::Vector2f pos, sf::Vector2f size, float angle,
                       sf::Color tint)
 {
-    const auto it = textures.find(name);
-    if (it == textures.end())
+    const sf::Texture* tex = resources.texture(name);
+    if (!tex)
         return false;
 
-    const sf::Vector2f texSize(it->second.getSize());
-    sf::Sprite sprite(it->second);
+    const sf::Vector2f texSize(tex->getSize());
+    sf::Sprite sprite(*tex);
     sprite.setOrigin(texSize / 2.f);
     sprite.setScale({size.x / texSize.x, size.y / texSize.y});
     sprite.setPosition(pos);
@@ -50,29 +88,35 @@ void Game::drawCircle(sf::Vector2f pos, float r, sf::Color fill, float outline)
     window.draw(c);
 }
 
-void Game::drawBird(sf::Vector2f pos, float angle, BirdType type, bool flash)
+void Game::drawBird(sf::Vector2f pos, float angle, BirdType type, bool flash, bool hurt)
 {
     const BirdSpec& spec = birdSpec(type);
     const float r = spec.radius;
     const float k = r / 18.f;
 
     const sf::Color tint = flash ? sf::Color(255, 110, 110) : sf::Color::White;
-    if (spec.triangle)
+    const BirdHull* hull = resources.hull(type);
+    if (hull)
     {
-        const sf::Vector2f center = pos + rotated({0.25f * r, 0.f}, angle);
-        if (drawSprite(spec.texture, center,
-                       {1.5f * r * YELLOW_ART_SCALE, 1.732f * r * YELLOW_ART_SCALE}, angle, tint))
+        if (drawState(spec.texture, hurt, pos + rotated(hull->spriteOffset, angle), hull->artSize,
+                      angle, tint))
             return;
     }
-    else
+    else if (!spec.triangle)
     {
         const sf::Vector2f artSize =
             spec.eggShape ? sf::Vector2f(1.76f * r, 2.f * r) : sf::Vector2f(2.f * r, 2.f * r);
-        if (drawSprite(spec.texture, pos, artSize, angle, tint))
+        if (drawState(spec.texture, hurt, pos, artSize, angle, tint))
             return;
     }
 
-    const sf::Color fill = flash ? sf::Color(255, 255, 255) : spec.color;
+    sf::Color base = spec.color;
+    if (hurt)
+    {
+        base = sf::Color(static_cast<std::uint8_t>(base.r * 0.7f), static_cast<std::uint8_t>(base.g * 0.7f),
+                         static_cast<std::uint8_t>(base.b * 0.7f));
+    }
+    const sf::Color fill = flash ? sf::Color(255, 255, 255) : base;
     if (spec.triangle)
     {
         sf::ConvexShape tri(3);
@@ -138,8 +182,7 @@ void Game::drawPig(const Entity& e)
 
     const float ratio = std::clamp(e.hp / e.maxHp, 0.f, 1.f);
 
-    const auto shade = static_cast<std::uint8_t>(130 + 125 * ratio);
-    if (drawSprite("pig", pos, {2.f * PIG_R, 2.f * PIG_R}, angle, sf::Color(255, shade, shade)))
+    if (drawState("pig", ratio <= LOW_HP_RATIO, pos, {2.f * PIG_R, 2.f * PIG_R}, angle))
         return;
 
     const sf::Color body(static_cast<std::uint8_t>(150 - 60 * ratio),
@@ -160,26 +203,16 @@ void Game::drawBlock(const Entity& e)
     const MaterialSpec& spec = materialSpec(e.material);
     const sf::Vector2f pos = toScreen(e.body->GetPosition());
     const float angle = e.body->GetAngle();
-    const bool tnt = e.material == Material::Tnt;
-    const float ratio = tnt ? 1.f : std::clamp(e.hp / e.maxHp, 0.f, 1.f);
+    const float ratio = std::clamp(e.hp / e.maxHp, 0.f, 1.f);
     const bool flash = e.lit && std::fmod(e.fuse, 0.2f) < 0.1f;
     const sf::Color tint = flash ? sf::Color(255, 90, 90) : sf::Color::White;
 
     const sf::Vector2f size = e.half * 2.f;
-    const int stage = ratio > 0.66f ? 0 : (ratio > 0.33f ? 1 : 2);
-    for (int s = stage; s >= 0; --s)
-    {
-        if (drawSprite(std::string(spec.texture) + "_" + std::to_string(s + 1), pos, size, angle,
-                       tint))
-            return;
-    }
-
-    const auto shade = static_cast<std::uint8_t>(120 + 135 * ratio);
-    const sf::Color single = flash ? sf::Color(255, 90, 90) : sf::Color(shade, shade, shade);
-    if (drawSprite(spec.texture, pos, size, angle, single))
+    const bool tnt = e.material == Material::Tnt;
+    if (drawTiled(spec.texture, !tnt && ratio <= LOW_HP_RATIO, pos, size, angle, tint))
         return;
 
-    const float k = 0.5f + 0.5f * ratio;
+    const float k = 0.5f + 0.5f * (tnt ? 1.f : ratio);
     sf::RectangleShape r({e.half.x * 2.f, e.half.y * 2.f});
     r.setOrigin(e.half);
     r.setPosition(pos);
@@ -213,21 +246,41 @@ void Game::drawEgg(const Entity& e)
     window.draw(c);
 }
 
-void Game::drawFeathers()
+void Game::drawParticles()
 {
-    for (const Feather& f : feathers)
+    for (const Particle& p : particles)
     {
-        const float k = std::clamp(f.t / FEATHER_TIME, 0.f, 1.f);
-        sf::Color c = f.color;
-        c.a = static_cast<std::uint8_t>(255.f * (1.f - k));
+        const float k = std::clamp(p.t / p.life, 0.f, 1.f);
+        sf::Color c = p.color;
 
-        sf::CircleShape feather(8.f);
-        feather.setOrigin({8.f, 8.f});
-        feather.setScale({camZoom, 0.3f * camZoom});
-        feather.setPosition(f.pos);
-        feather.setRotation(sf::radians(f.angle));
-        feather.setFillColor(c);
-        window.draw(feather);
+        if (p.kind == Particle::Kind::Feather)
+        {
+            c.a = static_cast<std::uint8_t>(255.f * (1.f - k));
+            sf::CircleShape feather(p.size);
+            feather.setOrigin({p.size, p.size});
+            feather.setScale({camZoom, 0.3f * camZoom});
+            feather.setPosition(p.pos);
+            feather.setRotation(sf::radians(p.angle));
+            feather.setFillColor(c);
+            window.draw(feather);
+        }
+        else if (p.kind == Particle::Kind::Debris)
+        {
+            c.a = static_cast<std::uint8_t>(255.f * (1.f - k * k));
+            sf::RectangleShape chip({p.size * 1.6f * camZoom, p.size * camZoom});
+            chip.setOrigin({p.size * 0.8f * camZoom, p.size * 0.5f * camZoom});
+            chip.setPosition(p.pos);
+            chip.setRotation(sf::radians(p.angle));
+            chip.setFillColor(c);
+            chip.setOutlineColor(sf::Color(40, 30, 30, c.a));
+            chip.setOutlineThickness(1.f);
+            window.draw(chip);
+        }
+        else
+        {
+            c.a = static_cast<std::uint8_t>(140.f * (1.f - k));
+            drawCircle(p.pos, p.size * (1.f + 1.5f * k) * camZoom, c);
+        }
     }
 }
 
@@ -261,18 +314,31 @@ void Game::drawTrajectory()
 
 void Game::drawHud()
 {
-    if (!hasFont)
+    if (!resources.hasFont())
         return;
 
     hud.setString("Level " + std::to_string(level + 1) + "    Birds: " + std::to_string(birdsLeft) + "    Pigs: " + std::to_string(pigsAlive) +
                   "    Score: " + std::to_string(score));
     hud.setPosition({16.f, 10.f});
     window.draw(hud);
+
+    if (levelTime < WARNING_TIME && !levelWarnings.empty())
+    {
+        ui.setCharacterSize(20);
+        ui.setFillColor(sf::Color(255, 220, 90));
+        float y = 52.f;
+        for (const std::string& w : levelWarnings)
+        {
+            drawText(ui, "! " + w, {WIDTH / 2.f, y});
+            y += 26.f;
+        }
+        ui.setFillColor(sf::Color::White);
+    }
 }
 
 void Game::drawPopups()
 {
-    if (!hasFont)
+    if (!resources.hasFont())
         return;
 
     popupText.setScale({camZoom, camZoom});
@@ -286,43 +352,81 @@ void Game::drawPopups()
     }
 }
 
-void Game::drawTerrain()
+void Game::drawGround(const std::vector<sf::Vector2f>& pts)
 {
-    if (terrain.size() < 2)
+    if (pts.size() < 2)
         return;
 
-    sf::VertexArray dirt(sf::PrimitiveType::TriangleStrip, terrain.size() * 2);
-    sf::VertexArray grass(sf::PrimitiveType::TriangleStrip, terrain.size() * 2);
-    const sf::Color dirtColor(110, 80, 50);
-    const sf::Color grassColor(95, 170, 60);
+    const sf::Texture* fillTexture = resources.texture("ground_fill");
+    const sf::Texture* topTexture = resources.texture("ground_top");
+    const bool fillTex = fillTexture != nullptr;
+    const bool topTex = topTexture != nullptr;
 
-    for (std::size_t i = 0; i < terrain.size(); ++i)
+    sf::VertexArray dirt(sf::PrimitiveType::TriangleStrip, pts.size() * 2);
+    const sf::Color dirtColor = fillTex ? sf::Color::White : sf::Color(110, 80, 50);
+    for (std::size_t i = 0; i < pts.size(); ++i)
     {
-        const sf::Vector2f p = terrain[i];
+        const sf::Vector2f p = pts[i];
         dirt[i * 2].position = p;
         dirt[i * 2].color = dirtColor;
+        dirt[i * 2].texCoords = p;
         dirt[i * 2 + 1].position = {p.x, 1500.f};
         dirt[i * 2 + 1].color = dirtColor;
-        grass[i * 2].position = p;
-        grass[i * 2].color = grassColor;
-        grass[i * 2 + 1].position = {p.x, p.y + 8.f};
-        grass[i * 2 + 1].color = grassColor;
+        dirt[i * 2 + 1].texCoords = {p.x, 1500.f};
     }
+    sf::RenderStates fillStates;
+    if (fillTex)
+        fillStates.texture = fillTexture;
+    window.draw(dirt, fillStates);
 
-    window.draw(dirt);
-    window.draw(grass);
+    const float thickness = topTex ? static_cast<float>(topTexture->getSize().y) : 8.f;
+    const float raise = topTex ? thickness * GROUND_TOP_RAISE : 0.f;
+    const sf::Color topColor = topTex ? sf::Color::White : sf::Color(95, 170, 60);
+
+    sf::VertexArray top(sf::PrimitiveType::TriangleStrip, pts.size() * 2);
+    float along = 0.f;
+    for (std::size_t i = 0; i < pts.size(); ++i)
+    {
+        const sf::Vector2f p = pts[i];
+        if (i > 0)
+            along += length(p - pts[i - 1]);
+        top[i * 2].position = {p.x, p.y - raise};
+        top[i * 2].color = topColor;
+        top[i * 2].texCoords = {along, 0.f};
+        top[i * 2 + 1].position = {p.x, p.y - raise + thickness};
+        top[i * 2 + 1].color = topColor;
+        top[i * 2 + 1].texCoords = {along, thickness};
+    }
+    sf::RenderStates topStates;
+    if (topTex)
+        topStates.texture = topTexture;
+    window.draw(top, topStates);
+}
+
+void Game::drawTerrain()
+{
+    drawGround(terrain);
 }
 
 void Game::drawBackground()
 {
-    sf::RectangleShape dirt({10000.f, 3000.f});
-    dirt.setPosition({-4000.f, GROUND_TOP});
-    dirt.setFillColor(sf::Color(110, 80, 50));
-    window.draw(dirt);
-    sf::RectangleShape grass({10000.f, 8.f});
-    grass.setPosition({-4000.f, GROUND_TOP});
-    grass.setFillColor(sf::Color(95, 170, 60));
-    window.draw(grass);
+    drawGround({{-4000.f, GROUND_TOP}, {6000.f, GROUND_TOP}});
+}
+
+bool Game::drawBackdrop(const std::string& name)
+{
+    const sf::Texture* tex = resources.texture(name);
+    if (!tex)
+        return false;
+
+    const sf::Vector2f texSize(tex->getSize());
+    const float scale = std::max(WIDTH / texSize.x, HEIGHT / texSize.y);
+    sf::Sprite sprite(*tex);
+    sprite.setOrigin(texSize / 2.f);
+    sprite.setScale({scale, scale});
+    sprite.setPosition({WIDTH / 2.f, HEIGHT / 2.f});
+    window.draw(sprite);
+    return true;
 }
 
 void Game::drawWorld()
@@ -349,11 +453,10 @@ void Game::drawWorld()
     float x = slingPos.x - 50.f;
     for (int i = next; i < birdsTotal(); ++i)
     {
-        const BirdSpec& waiting = birdSpec(queue[i]);
-        const float leftReach = waiting.triangle ? 0.5f * waiting.radius : waiting.radius;
-        const float cx = x - waiting.radius;
-        drawBird({cx, slingGround - birdHalfHeight(waiting)}, 0.f, queue[i]);
-        x = cx - leftReach - 14.f;
+        const BirdBounds bounds = birdBounds(queue[i]);
+        const float cx = x - bounds.right;
+        drawBird({cx, slingGround - bounds.halfH}, 0.f, queue[i]);
+        x = cx - bounds.left - 14.f;
     }
 
     const sf::Vector2f leftFork{slingPos.x - 8.f, slingPos.y};
@@ -363,8 +466,8 @@ void Game::drawWorld()
         const sf::Vector2f pos = (state == State::Dragging) ? dragPos : slingPos;
         const sf::Color band(60, 30, 20);
         drawThickLine(leftFork, pos, 5.f, band);
-        drawBird(pos, 0.f, currentBird());
         drawThickLine(rightFork, pos, 5.f, band);
+        drawBird(pos, 0.f, currentBird());
         drawTrajectory();
     }
 
@@ -378,11 +481,12 @@ void Game::drawWorld()
     {
         const bool flash = birdEntity.bird == BirdType::Black && birdEntity.touched &&
                            std::fmod(birdEntity.fuse, 0.2f) < 0.1f;
-        drawBird(toScreen(birdBody->GetPosition()), birdBody->GetAngle(), birdEntity.bird, flash);
+        drawBird(toScreen(birdBody->GetPosition()), birdBody->GetAngle(), birdEntity.bird, flash,
+                 birdEntity.hp <= birdEntity.maxHp * LOW_HP_RATIO);
     }
 
     drawBlasts();
-    drawFeathers();
+    drawParticles();
     drawPopups();
 }
 
@@ -428,7 +532,7 @@ void Game::cameraTarget(sf::Vector2f& center, float& zoom, float& rate) const
         }
         else if (introTimer < INTRO_PIGS + INTRO_SLING)
         {
-            center = {slingPos.x + 250.f, camGroundY(ZOOM_CLOSE)};
+            center = {slingPos.x + 200.f, camGroundY(ZOOM_CLOSE)};
             zoom = ZOOM_CLOSE;
         }
         else
@@ -478,6 +582,8 @@ void Game::render()
 
     if (screen == Screen::Playing)
     {
+        if (!drawBackdrop(levelData.background))
+            drawBackdrop("bg_game");
         window.setView(view);
         drawTerrain();
         drawWorld();
@@ -486,11 +592,13 @@ void Game::render()
     }
     else if (screen == Screen::Menu)
     {
-        drawBackground();
+        if (!drawBackdrop("bg_menu"))
+            drawBackground();
         drawMenu();
     }
     else
     {
+        drawBackdrop("bg_levels");
         drawLevels();
     }
 

@@ -10,6 +10,8 @@
 
 #include "Clobal.h"
 #include "Entity.h"
+#include "Level.h"
+#include "Resources.h"
 
 class Game
 {
@@ -22,6 +24,13 @@ private:
     enum class State { Intro, Aiming, Dragging, Flying, Settling, Won, Lost };
     enum class Icon { Restart, Levels, Next, Pause };
 
+    struct BirdBounds
+    {
+        float left;
+        float right;
+        float halfH;
+    };
+
     struct Popup
     {
         sf::Vector2f pos;
@@ -29,13 +38,17 @@ private:
         float t;
     };
 
-    struct Feather
+    struct Particle
     {
+        enum class Kind { Feather, Debris, Dust };
+        Kind kind;
         sf::Vector2f pos;
         sf::Vector2f vel;
         float angle;
         float spin;
         float t;
+        float life;
+        float size;
         sf::Color color;
     };
 
@@ -46,21 +59,26 @@ private:
         float radius;
     };
 
-    void loadTextures();
+    void playSound(const std::string& name, const std::string& fallback = "");
+    void updateAudio();
+    void saveStars();
+    int firstUnfinished() const;
+    BirdBounds birdBounds(BirdType type);
     void startLevel(int index);
     void resetLevel();
     void buildLevel();
-    void addStatic(sf::Vector2f center, sf::Vector2f half);
-    void addBox(sf::Vector2f center, sf::Vector2f half, Material material);
-    void addPig(sf::Vector2f center);
     void launchBird();
     void useAbility();
     void detonate();
+    void applyBlast(b2Vec2 center, float radius, float damage, float impulse);
     void explode(b2Vec2 center, float radius, float damage, float impulse);
     void dropEgg();
     void retireBird();
     void spawnFeathers(sf::Vector2f pos, sf::Color color, int count);
+    void spawnDebris(sf::Vector2f pos, sf::Color color, int count);
+    void spawnDust(sf::Vector2f pos, sf::Color color, int count);
     void removeDestroyed();
+    void destroyEntity(Entity& e);
     void finish(bool won);
     void togglePause();
     int starCount() const;
@@ -81,14 +99,19 @@ private:
 
     bool drawSprite(const std::string& name, sf::Vector2f pos, sf::Vector2f size, float angle,
                     sf::Color tint = sf::Color::White);
+    bool drawState(const std::string& base, bool hurt, sf::Vector2f pos, sf::Vector2f size,
+                   float angle, sf::Color tint = sf::Color::White);
+    bool drawTiled(const std::string& base, bool hurt, sf::Vector2f pos, sf::Vector2f size,
+                   float angle, sf::Color tint = sf::Color::White);
     void drawThickLine(sf::Vector2f a, sf::Vector2f b, float thickness, sf::Color color);
     void drawCircle(sf::Vector2f pos, float r, sf::Color fill, float outline = 0.f);
-    void drawBird(sf::Vector2f pos, float angle, BirdType type, bool flash = false);
+    void drawBird(sf::Vector2f pos, float angle, BirdType type, bool flash = false,
+                  bool hurt = false);
     void drawPig(const Entity& e);
     void drawBlock(const Entity& e);
     void drawEgg(const Entity& e);
     void drawBlasts();
-    void drawFeathers();
+    void drawParticles();
     void drawTrajectory();
     void drawHud();
     void drawPopups();
@@ -98,6 +121,8 @@ private:
     void drawStar(sf::Vector2f center, float radius, bool lit);
     void drawBackground();
     void drawTerrain();
+    void drawGround(const std::vector<sf::Vector2f>& pts);
+    bool drawBackdrop(const std::string& name);
     void drawMenu();
     void drawLevels();
     void drawWorld();
@@ -107,17 +132,15 @@ private:
     void drawPauseScreen();
 
     sf::RenderWindow window;
+    Resources resources;
     sf::View view;
     sf::Vector2f camCenter{HOME_X, camGroundY(ZOOM_HOME)};
     float camZoom = ZOOM_HOME;
     float introTimer = 0.f;
-    sf::Font font;
-    bool hasFont = false;
     sf::Text hud;
     sf::Text banner;
     sf::Text ui;
     sf::Text popupText;
-    std::map<std::string, sf::Texture> textures;
 
     std::unique_ptr<b2World> world;
     ContactListener listener;
@@ -126,11 +149,14 @@ private:
     std::vector<BirdType> queue;
     std::vector<Blast> blasts;
     std::vector<Popup> popups;
-    std::vector<Feather> feathers;
+    std::vector<Particle> particles;
     std::mt19937 rng{std::random_device{}()};
     Entity birdEntity;
     b2Body* birdBody = nullptr;
 
+    LevelData levelData;
+    std::vector<std::string> levelWarnings;
+    std::map<int, std::vector<std::string>> warningCache;
     Screen screen = Screen::Menu;
     State state = State::Aiming;
     int level = 0;
@@ -150,4 +176,5 @@ private:
     float flightTime = 0.f;
     float settleTimer = 0.f;
     float stillTimer = 0.f;
+    float hitCooldown = 0.f;
 };

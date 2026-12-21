@@ -13,3 +13,23 @@ x86/
 
 # vcpkg installed packages
 vcpkg_installed/
+
+# CMake / сборка
+build/
+out/
+CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+cmake-build-*/
+
+# Visual Studio (CMake-режим)
+.vs/
+*.vcxproj.user
+*.aps
+*.ipch
+
+
+# Прочее
+*.log
+.vscode/
+.idea/

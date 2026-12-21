@@ -1,0 +1,31 @@
+{
+  "name": "The Pyramid",
+  "background": "bg_game",
+  "shuffleBirds": true,
+  "sling": {"x": 320, "ground": 620},
+  "birds": ["red", "yellow", "yellow", "black", "white"],
+  "terrain": [[-400, 450, 620], [750, 900, 470], [1150, 2800, 620]],
+  "objects": [
+    {"type": "block", "material": "stone", "x": 1350, "y": 595, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1400, "y": 595, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1450, "y": 595, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1500, "y": 595, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1550, "y": 595, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1600, "y": 595, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1650, "y": 595, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1400, "y": 545, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1450, "y": 545, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1500, "y": 545, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1550, "y": 545, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1600, "y": 545, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1450, "y": 495, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1500, "y": 495, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1550, "y": 495, "w": 50, "h": 50, "angle": 0},
+    {"type": "block", "material": "glass", "x": 1500, "y": 445, "w": 50, "h": 50, "angle": 0},
+    {"type": "pig", "x": 1350, "y": 544},
+    {"type": "pig", "x": 1600, "y": 494},
+    {"type": "pig", "x": 1450, "y": 444},
+    {"type": "pig", "x": 1500, "y": 394},
+    {"type": "pig", "x": 1715, "y": 594}
+  ]
+}

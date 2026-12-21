@@ -31,7 +31,13 @@ class ContactListener : public b2ContactListener
 public:
     bool enabled = false;
 
-    void clear() { impacts.clear(); }
+    void clear()
+    {
+        impacts.clear();
+        strongest = 0.f;
+    }
+
+    float strongestImpact() const { return strongest; }
 
     void PreSolve(b2Contact* contact, const b2Manifold*) override
     {
@@ -72,12 +78,14 @@ public:
         if (it == impacts.end() || it->second < MIN_IMPACT_SPEED)
             return;
 
+        strongest = std::max(strongest, it->second);
         apply(a, b, force);
         apply(b, a, force);
     }
 
 private:
     std::unordered_map<b2Contact*, float> impacts;
+    float strongest = 0.f;
 
     static Entity* get(b2Body* body)
     {
@@ -86,8 +94,14 @@ private:
 
     static void apply(Entity* target, Entity* other, float force)
     {
-        if (!target || target->kind == Kind::Bird || target->kind == Kind::Egg)
+        if (!target || target->kind == Kind::Egg)
             return;
+
+        if (target->kind == Kind::Bird)
+        {
+            target->hp -= force * BIRD_DAMAGE_TAKEN;
+            return;
+        }
 
         float k = 1.f;
         int index = 4;

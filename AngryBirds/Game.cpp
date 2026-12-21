@@ -1,30 +1,29 @@
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 
 #include "Game.h"
+#include "Physics.h"
+#include "Save.h"
 #include "Utils.h"
+
+namespace
+{
+const char* const PROGRESS_FILE = "progress.json";
+}
 
 Game::Game()
     : window(sf::VideoMode({static_cast<unsigned>(WIDTH), static_cast<unsigned>(HEIGHT)}),
              "Angry Birds Lite"),
-      hud(font, "", 24),
-      banner(font, "", 48),
-      ui(font, "", 32),
-      popupText(font, "", 28)
+      hud(resources.font(), "", 24),
+      banner(resources.font(), "", 48),
+      ui(resources.font(), "", 32),
+      popupText(resources.font(), "", 28)
 {
     window.setFramerateLimit(60);
-    const char* fonts[] = {"C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/segoeui.ttf",
-                           "C:/Windows/Fonts/tahoma.ttf", "C:/Windows/Fonts/verdana.ttf"};
-    for (const char* path : fonts)
-    {
-        if (font.openFromFile(path))
-        {
-            hasFont = true;
-            break;
-        }
-    }
 
     hud.setFillColor(sf::Color::White);
     hud.setOutlineColor(sf::Color(0, 0, 0, 160));
@@ -37,29 +36,48 @@ Game::Game()
     ui.setOutlineThickness(2.f);
     popupText.setOutlineThickness(3.f);
 
-    loadTextures();
+    loadProgress(PROGRESS_FILE, bestStars, LEVEL_COUNT);
     resetLevel();
 }
 
-void Game::loadTextures()
+void Game::playSound(const std::string& name, const std::string& fallback)
 {
-    std::vector<std::string> names = {"bird_red", "bird_yellow", "bird_black", "bird_bigred", "bird_white", "egg", "pig"};
-    for (const char* base : {"block_wood", "block_stone", "block_glass", "block_tnt"})
-    {
-        names.push_back(base);
-        for (int i = 1; i <= 3; ++i)
-            names.push_back(std::string(base) + "_" + std::to_string(i));
-    }
+    resources.playSound(name, fallback);
+}
 
-    for (const std::string& name : names)
+void Game::updateAudio()
+{
+    resources.update();
+    if (screen != Screen::Playing)
+        resources.stopMusic();
+    else if (paused)
+        resources.pauseMusic();
+    else
+        resources.resumeMusic();
+}
+
+void Game::saveStars()
+{
+    saveProgress(PROGRESS_FILE, bestStars, LEVEL_COUNT);
+}
+
+int Game::firstUnfinished() const
+{
+    for (int i = 0; i < LEVEL_COUNT; ++i)
     {
-        sf::Texture texture;
-        if (texture.loadFromFile("assets/" + name + ".png"))
-        {
-            texture.setSmooth(true);
-            textures.emplace(name, std::move(texture));
-        }
+        if (bestStars[i] == 0)
+            return i;
     }
+    return 0;
+}
+
+Game::BirdBounds Game::birdBounds(BirdType type)
+{
+    if (const BirdHull* hull = resources.hull(type))
+        return {hull->left, hull->right, hull->halfH};
+
+    const BirdSpec& spec = birdSpec(type);
+    return {spec.triangle ? 0.5f * spec.radius : spec.radius, spec.radius, birdHalfHeight(spec)};
 }
 
 int Game::birdsTotal() const
@@ -85,10 +103,31 @@ void Game::resetLevel()
     eggs.clear();
     blasts.clear();
     popups.clear();
-    feathers.clear();
+    particles.clear();
     paused = false;
-    queue = levelRoster(level);
-    std::shuffle(queue.begin(), queue.end(), rng);
+
+    std::string error;
+    if (!loadLevel(level, levelData, error))
+    {
+        std::fprintf(stderr, "%s\n", error.c_str());
+        levelData = fallbackLevel();
+        levelWarnings = {error};
+    }
+    else
+    {
+        auto cached = warningCache.find(level);
+        if (cached == warningCache.end())
+        {
+            cached = warningCache.emplace(level, validateLevel(levelData)).first;
+            for (const std::string& w : cached->second)
+                std::fprintf(stderr, "Level %d: %s\n", level + 1, w.c_str());
+        }
+        levelWarnings = cached->second;
+    }
+
+    queue = levelData.birds;
+    if (levelData.shuffleBirds)
+        std::shuffle(queue.begin(), queue.end(), rng);
     birdBody = nullptr;
     birdEntity = Entity{};
     birdEntity.kind = Kind::Bird;
@@ -111,84 +150,96 @@ void Game::resetLevel()
     flightTime = 0.f;
     settleTimer = 0.f;
     stillTimer = 0.f;
+    hitCooldown = 0.f;
 
     blocksValue = 0;
     buildLevel();
     dragPos = slingPos;
 
     const int pigsValue = pigsAlive * 5000;
-    starScore[0] = pigsValue;
-    starScore[1] = pigsValue + blocksValue * 2 / 5 + BIRD_BONUS;
-    starScore[2] = pigsValue + blocksValue * 7 / 10 + 2 * BIRD_BONUS;
+    if (levelData.customStars)
+    {
+        for (int i = 0; i < 3; ++i)
+            starScore[i] = levelData.stars[i];
+    }
+    else
+    {
+        starScore[0] = pigsValue;
+        starScore[1] = pigsValue + blocksValue * 2 / 5 + BIRD_BONUS;
+        starScore[2] = pigsValue + blocksValue * 7 / 10 + 2 * BIRD_BONUS;
+    }
+
+    if (screen == Screen::Playing)
+        resources.playMusic(level);
 }
 
-void Game::addStatic(sf::Vector2f center, sf::Vector2f half)
+void Game::applyBlast(b2Vec2 center, float radius, float damage, float impulse)
 {
-    b2BodyDef bd;
-    bd.position = toWorld(center);
-    b2Body* body = world->CreateBody(&bd);
+    for (Entity& e : entities)
+    {
+        if (!e.body)
+            continue;
 
-    b2PolygonShape shape;
-    shape.SetAsBox(half.x / SCALE, half.y / SCALE);
-    b2FixtureDef fd;
-    fd.shape = &shape;
-    fd.friction = 0.8f;
-    body->CreateFixture(&fd);
+        b2Vec2 d = e.body->GetPosition() - center;
+        const float dist = d.Length();
+        if (dist >= radius)
+            continue;
+
+        const float k = 1.f - dist / radius;
+        if (dist > 1e-4f)
+            d *= 1.f / dist;
+        else
+            d.Set(0.f, -1.f);
+
+        float mult = 1.f;
+        if (e.kind == Kind::Block)
+            mult = materialSpec(e.material).damageTaken;
+
+        e.hp -= damage * k * mult;
+        e.body->ApplyLinearImpulseToCenter(impulse * k * d, true);
+    }
 }
 
-void Game::addBox(sf::Vector2f center, sf::Vector2f half, Material material)
+void Game::explode(b2Vec2 center, float radius, float damage, float impulse)
 {
-    const MaterialSpec& spec = materialSpec(material);
-
-    entities.emplace_back();
-    Entity& e = entities.back();
-    e.kind = Kind::Block;
-    e.material = material;
-    e.half = half;
-    e.hp = e.maxHp = spec.hp;
-    blocksValue += 500;
-
-    b2BodyDef bd;
-    bd.type = b2_dynamicBody;
-    bd.position = toWorld(center);
-    bd.userData.pointer = reinterpret_cast<std::uintptr_t>(&e);
-    e.body = world->CreateBody(&bd);
-
-    b2PolygonShape shape;
-    shape.SetAsBox(half.x / SCALE, half.y / SCALE);
-    b2FixtureDef fd;
-    fd.shape = &shape;
-    fd.density = spec.density;
-    fd.friction = spec.friction;
-    fd.restitution = spec.restitution;
-    e.body->CreateFixture(&fd);
+    applyBlast(center, radius, damage, impulse);
+    blasts.push_back({toScreen(center), 0.f, radius});
+    playSound("sfx_boom");
 }
 
-void Game::addPig(sf::Vector2f center)
+void Game::destroyEntity(Entity& e)
 {
-    entities.emplace_back();
-    Entity& e = entities.back();
-    e.kind = Kind::Pig;
-    e.hp = e.maxHp = PIG_HP;
+    const bool pig = e.kind == Kind::Pig;
+    const sf::Vector2f pos = toScreen(e.body->GetPosition());
+    const int value = pig ? 5000 : 500;
+    score += value;
+    if (pig)
+        --pigsAlive;
+    popups.push_back({pos, value, 0.f});
 
-    b2BodyDef bd;
-    bd.type = b2_dynamicBody;
-    bd.position = toWorld(center);
-    bd.userData.pointer = reinterpret_cast<std::uintptr_t>(&e);
-    e.body = world->CreateBody(&bd);
-    e.body->SetAngularDamping(5.f);
-    e.body->SetLinearDamping(0.5f);
+    if (pig)
+    {
+        spawnDust(pos, sf::Color(140, 200, 90), 8);
+        playSound("sfx_pig");
+    }
+    else
+    {
+        const MaterialSpec& spec = materialSpec(e.material);
+        spawnDust(pos, sf::Color(210, 200, 185), 5);
+        spawnDebris(pos, spec.color, 8);
+        if (e.material == Material::Wood)
+            playSound("sfx_wood", "sfx_block");
+        else if (e.material == Material::Stone)
+            playSound("sfx_stone", "sfx_block");
+        else if (e.material == Material::Glass)
+        {
+            playSound("sfx_glass", "sfx_block");
+            applyBlast(e.body->GetPosition(), GLASS_RADIUS, GLASS_DAMAGE, GLASS_IMPULSE);
+        }
+    }
 
-    b2CircleShape shape;
-    shape.m_radius = PIG_R / SCALE;
-    b2FixtureDef fd;
-    fd.shape = &shape;
-    fd.density = 1.f;
-    fd.friction = 0.9f;
-    fd.restitution = 0.1f;
-    e.body->CreateFixture(&fd);
-
-    ++pigsAlive;
+    world->DestroyBody(e.body);
+    e.body = nullptr;
 }
 
 void Game::removeDestroyed()
@@ -211,13 +262,7 @@ void Game::removeDestroyed()
             explode(e.body->GetPosition(), TNT_RADIUS, TNT_DAMAGE, TNT_IMPULSE);
         }
 
-        const int value = (e.kind == Kind::Pig) ? 5000 : 500;
-        score += value;
-        if (e.kind == Kind::Pig)
-            --pigsAlive;
-        popups.push_back({toScreen(e.body->GetPosition()), value, 0.f});
-        world->DestroyBody(e.body);
-        e.body = nullptr;
+        destroyEntity(e);
     }
 }
 
@@ -286,13 +331,19 @@ bool Game::nextEnabled() const
 void Game::finish(bool won)
 {
     state = won ? State::Won : State::Lost;
+    playSound(won ? "sfx_win" : "sfx_lose");
     if (won)
+    {
         score += birdsLeft * BIRD_BONUS;
+        bestStars[level] = std::max(bestStars[level], starCount());
+        saveStars();
+    }
 }
 
 void Game::update(float dt)
 {
     levelTime += dt;
+    hitCooldown -= dt;
 
     if (state == State::Intro)
     {
@@ -310,19 +361,38 @@ void Game::update(float dt)
 
     listener.clear();
     world->Step(dt, 8, 3);
+
+    if (hitCooldown <= 0.f && listener.strongestImpact() > HIT_SOUND_SPEED)
+    {
+        playSound("sfx_hit");
+        hitCooldown = 0.15f;
+    }
+
     removeDestroyed();
 
-    for (Feather& f : feathers)
+    for (Particle& p : particles)
     {
-        f.t += dt;
-        f.vel.y += 500.f * dt;
-        f.vel *= 1.f - 1.5f * dt;
-        f.pos += f.vel * dt;
-        f.angle += f.spin * dt;
+        p.t += dt;
+        float gravity = 500.f;
+        float drag = 1.5f;
+        if (p.kind == Particle::Kind::Debris)
+        {
+            gravity = 900.f;
+            drag = 0.5f;
+        }
+        else if (p.kind == Particle::Kind::Dust)
+        {
+            gravity = -60.f;
+            drag = 2.5f;
+        }
+        p.vel.y += gravity * dt;
+        p.vel *= 1.f - drag * dt;
+        p.pos += p.vel * dt;
+        p.angle += p.spin * dt;
     }
-    feathers.erase(std::remove_if(feathers.begin(), feathers.end(),
-                                  [](const Feather& f) { return f.t > FEATHER_TIME; }),
-                   feathers.end());
+    particles.erase(std::remove_if(particles.begin(), particles.end(),
+                                   [](const Particle& p) { return p.t > p.life; }),
+                    particles.end());
 
     for (Popup& p : popups)
         p.t += dt;
@@ -356,10 +426,7 @@ void Game::update(float dt)
         finish(true);
 
     if (state == State::Won)
-    {
         resultStars = starCount();
-        bestStars[level] = std::max(bestStars[level], resultStars);
-    }
 
     if (state == State::Flying && birdBody && birdEntity.bird == BirdType::Black &&
         birdEntity.touched)
@@ -372,6 +439,14 @@ void Game::update(float dt)
     if (state == State::Flying && birdBody)
     {
         flightTime += dt;
+
+        if (birdEntity.bird == BirdType::Yellow && birdEntity.abilityUsed &&
+            birdEntity.fuse < YELLOW_STRAIGHT_TIME)
+        {
+            birdEntity.fuse += dt;
+            if (birdEntity.fuse >= YELLOW_STRAIGHT_TIME)
+                birdBody->SetGravityScale(1.f);
+        }
 
         if (birdEntity.touched)
         {
@@ -419,6 +494,7 @@ void Game::run()
     while (window.isOpen())
     {
         handleEvents();
+        updateAudio();
         const float frame = std::min(clock.restart().asSeconds(), 0.1f);
         if (screen == Screen::Playing && !paused)
         {
@@ -437,4 +513,6 @@ void Game::run()
         }
         render();
     }
+
+    saveStars();
 }

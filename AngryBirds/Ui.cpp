@@ -7,9 +7,11 @@
 #include "Game.h"
 #include "Utils.h"
 
-static sf::FloatRect menuLevelsRect() { return sf::FloatRect({WIDTH / 2.f - 170.f, 300.f}, {340.f, 80.f}); }
+static sf::FloatRect menuStartRect() { return sf::FloatRect({WIDTH / 2.f - 170.f, 250.f}, {340.f, 80.f}); }
 
-static sf::FloatRect menuExitRect() { return sf::FloatRect({WIDTH / 2.f - 170.f, 410.f}, {340.f, 80.f}); }
+static sf::FloatRect menuLevelsRect() { return sf::FloatRect({WIDTH / 2.f - 170.f, 350.f}, {340.f, 80.f}); }
+
+static sf::FloatRect menuExitRect() { return sf::FloatRect({WIDTH / 2.f - 170.f, 450.f}, {340.f, 80.f}); }
 
 static sf::FloatRect backRect() { return sf::FloatRect({40.f, 40.f}, {140.f, 60.f}); }
 
@@ -38,7 +40,9 @@ void Game::handleClick(sf::Vector2i pixel)
 
     if (screen == Screen::Menu)
     {
-        if (menuLevelsRect().contains(mouse))
+        if (menuStartRect().contains(mouse))
+            startLevel(firstUnfinished());
+        else if (menuLevelsRect().contains(mouse))
             screen = Screen::Levels;
         else if (menuExitRect().contains(mouse))
             window.close();
@@ -91,7 +95,10 @@ void Game::handleClick(sf::Vector2i pixel)
     else if (state == State::Aiming)
     {
         if (length(world - slingPos) < 40.f * std::max(1.f, camZoom))
+        {
             state = State::Dragging;
+            playSound("sfx_stretch");
+        }
     }
     else if (state == State::Flying)
     {
@@ -144,7 +151,7 @@ void Game::handleEvents()
 
 void Game::drawText(sf::Text& text, const std::string& str, sf::Vector2f center)
 {
-    if (!hasFont)
+    if (!resources.hasFont())
         return;
 
     text.setString(str);
@@ -250,9 +257,11 @@ void Game::drawMenu()
     drawBird({WIDTH / 2.f - 440.f, 160.f}, 0.f, BirdType::Red);
     drawBird({WIDTH / 2.f + 440.f, 160.f}, 0.f, BirdType::Yellow);
 
+    drawButton(menuStartRect());
     drawButton(menuLevelsRect());
     drawButton(menuExitRect());
     ui.setCharacterSize(36);
+    drawText(ui, "START", menuStartRect().position + menuStartRect().size / 2.f);
     drawText(ui, "LEVELS", menuLevelsRect().position + menuLevelsRect().size / 2.f);
     drawText(ui, "EXIT", menuExitRect().position + menuExitRect().size / 2.f);
 }

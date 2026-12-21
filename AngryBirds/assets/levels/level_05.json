@@ -1,0 +1,31 @@
+{
+  "name": "Cliffs",
+  "background": "bg_game",
+  "shuffleBirds": true,
+  "sling": {"x": 320, "ground": 620},
+  "birds": ["red", "yellow", "black", "bigred"],
+  "terrain": [[-400, 450, 620], [800, 900, 480], [1330, 1485, 520], [1535, 1670, 640], [1710, 2800, 620]],
+  "objects": [
+    {"type": "block", "material": "stone", "x": 1380, "y": 500, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1420, "y": 500, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1380, "y": 460, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1420, "y": 460, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1380, "y": 420, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1420, "y": 420, "w": 40, "h": 40, "angle": 0},
+    {"type": "pig", "x": 1400, "y": 374},
+    {"type": "block", "material": "tnt", "x": 1460, "y": 500, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1550, "y": 600, "w": 20, "h": 80, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1630, "y": 600, "w": 20, "h": 80, "angle": 0},
+    {"type": "block", "material": "glass", "x": 1590, "y": 550, "w": 120, "h": 20, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1550, "y": 500, "w": 20, "h": 80, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1630, "y": 500, "w": 20, "h": 80, "angle": 0},
+    {"type": "block", "material": "glass", "x": 1590, "y": 450, "w": 120, "h": 20, "angle": 0},
+    {"type": "pig", "x": 1590, "y": 614},
+    {"type": "pig", "x": 1590, "y": 414},
+    {"type": "block", "material": "stone", "x": 1760, "y": 600, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1760, "y": 560, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1760, "y": 530, "w": 100, "h": 20, "angle": 0},
+    {"type": "pig", "x": 1760, "y": 494},
+    {"type": "pig", "x": 1870, "y": 594}
+  ]
+}

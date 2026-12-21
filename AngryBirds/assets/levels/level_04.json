@@ -1,0 +1,26 @@
+{
+  "name": "Dominoes and TNT",
+  "background": "bg_game",
+  "shuffleBirds": true,
+  "sling": {"x": 300, "ground": 500},
+  "birds": ["red", "yellow", "black", "white"],
+  "terrain": [[-400, 430, 500], [800, 1000, 660], [1300, 1700, 620], [1760, 2800, 540]],
+  "objects": [
+    {"type": "block", "material": "wood", "x": 1400, "y": 575, "w": 16, "h": 90, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1436, "y": 575, "w": 16, "h": 90, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1472, "y": 575, "w": 16, "h": 90, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1508, "y": 575, "w": 16, "h": 90, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1454, "y": 520, "w": 110, "h": 20, "angle": 0},
+    {"type": "pig", "x": 1454, "y": 484},
+    {"type": "block", "material": "tnt", "x": 1540, "y": 600, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1580, "y": 580, "w": 20, "h": 80, "angle": 0},
+    {"type": "block", "material": "stone", "x": 1660, "y": 580, "w": 20, "h": 80, "angle": 0},
+    {"type": "block", "material": "wood", "x": 1620, "y": 530, "w": 120, "h": 20, "angle": 0},
+    {"type": "pig", "x": 1620, "y": 594},
+    {"type": "block", "material": "tnt", "x": 1590, "y": 500, "w": 40, "h": 40, "angle": 0},
+    {"type": "pig", "x": 1650, "y": 494},
+    {"type": "block", "material": "glass", "x": 1800, "y": 520, "w": 40, "h": 40, "angle": 0},
+    {"type": "block", "material": "glass", "x": 1800, "y": 480, "w": 40, "h": 40, "angle": 0},
+    {"type": "pig", "x": 1800, "y": 434}
+  ]
+}
