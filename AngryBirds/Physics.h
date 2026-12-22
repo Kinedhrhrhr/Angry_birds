@@ -3,7 +3,7 @@
 #include <box2d/box2d.h>
 #include <vector>
 
-#include "Clobal.h"
+#include "Global.h"
 #include "Entity.h"
 
 void makeTerrain(b2World& world, const std::vector<sf::Vector2f>& terrain);

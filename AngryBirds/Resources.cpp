@@ -209,31 +209,66 @@ const sf::SoundBuffer* Resources::buffer(const std::string& name)
 
 void Resources::playSound(const std::string& name, const std::string& fallback)
 {
+    std::string used = name;
     const sf::SoundBuffer* buf = buffer(name);
     if (!buf && !fallback.empty())
+    {
         buf = buffer(fallback);
+        used = fallback;
+    }
     if (!buf)
         return;
 
     sounds_.emplace_back(*buf);
+    sounds_.back().setVolume(std::clamp(SFX_VOLUME * sfxGain(used), 0.f, 100.f));
     sounds_.back().play();
 }
 
-void Resources::playMusic(int level)
+void Resources::startMusic(const std::string& key, const std::string& path)
 {
     music_.stop();
+    currentMusic_.clear();
+    if (!music_.openFromFile(path))
+        return;
+    music_.setLooping(true);
+    music_.setVolume(MUSIC_VOLUME);
+    music_.play();
+    currentMusic_ = key;
+}
+
+void Resources::playLevelMusic(int level)
+{
     std::string path = findAudio("assets/music_" + std::to_string(level + 1));
     if (path.empty())
         path = findAudio("assets/music");
-    if (path.empty() || !music_.openFromFile(path))
+    if (path.empty())
+    {
+        stopMusic();
         return;
-    music_.setLooping(true);
-    music_.setVolume(40.f);
-    music_.play();
+    }
+    startMusic("level", path);
+}
+
+void Resources::playMenuMusic()
+{
+    if (!menuSearched_)
+    {
+        menuPath_ = findAudio("assets/music_menu");
+        menuSearched_ = true;
+    }
+    if (menuPath_.empty())
+    {
+        stopMusic();
+        return;
+    }
+    if (currentMusic_ == "menu" && music_.getStatus() == sf::SoundSource::Status::Playing)
+        return;
+    startMusic("menu", menuPath_);
 }
 
 void Resources::stopMusic()
 {
+    currentMusic_.clear();
     if (music_.getStatus() != sf::SoundSource::Status::Stopped)
         music_.stop();
 }

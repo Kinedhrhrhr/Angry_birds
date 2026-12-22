@@ -1,4 +1,4 @@
-    #include <algorithm>
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -56,7 +56,7 @@ bool Game::drawSprite(const std::string& name, sf::Vector2f pos, sf::Vector2f si
     sf::Sprite sprite(*tex);
     sprite.setOrigin(texSize / 2.f);
     sprite.setScale({size.x / texSize.x, size.y / texSize.y});
-    sprite.setPosition(pos);        
+    sprite.setPosition(pos);
     sprite.setRotation(sf::radians(angle));
     sprite.setColor(tint);
     window.draw(sprite);
@@ -369,17 +369,18 @@ void Game::drawGround(const std::vector<sf::Vector2f>& pts)
         const sf::Vector2f p = pts[i];
         dirt[i * 2].position = p;
         dirt[i * 2].color = dirtColor;
-        dirt[i * 2].texCoords = p;
+        dirt[i * 2].texCoords = p / GROUND_FILL_SCALE;
         dirt[i * 2 + 1].position = {p.x, 1500.f};
         dirt[i * 2 + 1].color = dirtColor;
-        dirt[i * 2 + 1].texCoords = {p.x, 1500.f};
+        dirt[i * 2 + 1].texCoords = sf::Vector2f(p.x, 1500.f) / GROUND_FILL_SCALE;
     }
     sf::RenderStates fillStates;
     if (fillTex)
         fillStates.texture = fillTexture;
     window.draw(dirt, fillStates);
 
-    const float thickness = topTex ? static_cast<float>(topTexture->getSize().y) : 8.f;
+    const float textureHeight = topTex ? static_cast<float>(topTexture->getSize().y) : 8.f;
+    const float thickness = topTex ? textureHeight * GROUND_TOP_SCALE : 8.f;
     const float raise = topTex ? thickness * GROUND_TOP_RAISE : 0.f;
     const sf::Color topColor = topTex ? sf::Color::White : sf::Color(95, 170, 60);
 
@@ -392,10 +393,10 @@ void Game::drawGround(const std::vector<sf::Vector2f>& pts)
             along += length(p - pts[i - 1]);
         top[i * 2].position = {p.x, p.y - raise};
         top[i * 2].color = topColor;
-        top[i * 2].texCoords = {along, 0.f};
+        top[i * 2].texCoords = {along / GROUND_TOP_SCALE, 0.f};
         top[i * 2 + 1].position = {p.x, p.y - raise + thickness};
         top[i * 2 + 1].color = topColor;
-        top[i * 2 + 1].texCoords = {along, thickness};
+        top[i * 2 + 1].texCoords = {along / GROUND_TOP_SCALE, textureHeight};
     }
     sf::RenderStates topStates;
     if (topTex)
@@ -545,8 +546,9 @@ void Game::cameraTarget(sf::Vector2f& center, float& zoom, float& rate) const
         if (birdBody)
         {
             const sf::Vector2f p = toScreen(birdBody->GetPosition());
-            center = {std::clamp(p.x, LEFT_WALL_X - 40.f + WIDTH * ZOOM_FOLLOW / 2.f,
-                                         RIGHT_WALL_X + 40.f - WIDTH * ZOOM_FOLLOW / 2.f), std::min(camGroundY(ZOOM_FOLLOW), p.y + 150.f)};
+            center = {std::clamp(p.x, LEFT_WALL_X + WIDTH * ZOOM_FOLLOW / 2.f,
+                                 RIGHT_WALL_X - WIDTH * ZOOM_FOLLOW / 2.f),
+                      std::min(camGroundY(ZOOM_FOLLOW), p.y + 150.f)};
             zoom = ZOOM_FOLLOW;
             rate = 6.f;
         }
@@ -571,6 +573,9 @@ void Game::updateCamera(float dt)
     const float k = 1.f - std::exp(-rate * dt);
     camCenter += (target - camCenter) * k;
     camZoom += (zoom - camZoom) * k;
+
+    const float halfWidth = WIDTH * camZoom / 2.f;
+    camCenter.x = std::max(LEFT_WALL_X + halfWidth, std::min(camCenter.x, RIGHT_WALL_X - halfWidth));
 
     view.setCenter(camCenter);
     view.setSize({WIDTH * camZoom, HEIGHT * camZoom});

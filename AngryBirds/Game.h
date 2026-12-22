@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "Clobal.h"
+#include "Global.h"
 #include "Entity.h"
 #include "Level.h"
 #include "Resources.h"

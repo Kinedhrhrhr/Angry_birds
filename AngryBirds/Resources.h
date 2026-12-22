@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "Clobal.h"
+#include "Global.h"
 
 struct BirdHull
 {
@@ -31,7 +31,8 @@ public:
     const BirdHull* hull(BirdType type);
 
     void playSound(const std::string& name, const std::string& fallback = "");
-    void playMusic(int level);
+    void playLevelMusic(int level);
+    void playMenuMusic();
     void stopMusic();
     void pauseMusic();
     void resumeMusic();
@@ -39,6 +40,7 @@ public:
 
 private:
     static std::string findAudio(const std::string& base);
+    void startMusic(const std::string& key, const std::string& path);
     const sf::SoundBuffer* buffer(const std::string& name);
     std::optional<BirdHull> buildHull(BirdType type);
 
@@ -49,4 +51,7 @@ private:
     std::map<std::string, std::optional<sf::SoundBuffer>> buffers_;
     std::deque<sf::Sound> sounds_;
     sf::Music music_;
+    std::string currentMusic_;
+    std::string menuPath_;
+    bool menuSearched_ = false;
 };

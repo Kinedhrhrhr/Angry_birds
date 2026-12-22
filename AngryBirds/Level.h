@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-#include "Clobal.h"
+#include "Global.h"
 
 struct Plateau
 {

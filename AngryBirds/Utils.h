@@ -4,7 +4,7 @@
 
 #include <cmath>
 
-#include "Clobal.h"
+#include "Global.h"
 
 inline float length(sf::Vector2f v) { return std::sqrt(v.x * v.x + v.y * v.y); }
 

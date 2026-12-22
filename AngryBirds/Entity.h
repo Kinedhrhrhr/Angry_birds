@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <unordered_map>
 
-#include "Clobal.h"
+#include "Global.h"
 
 enum class Kind { Bird, Pig, Block, Egg };
 

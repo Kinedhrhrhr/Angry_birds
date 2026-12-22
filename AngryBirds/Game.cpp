@@ -17,7 +17,7 @@ const char* const PROGRESS_FILE = "progress.json";
 
 Game::Game()
     : window(sf::VideoMode({static_cast<unsigned>(WIDTH), static_cast<unsigned>(HEIGHT)}),
-             "Angry Birds Lite"),
+             "Angry Birds"),
       hud(resources.font(), "", 24),
       banner(resources.font(), "", 48),
       ui(resources.font(), "", 32),
@@ -49,6 +49,8 @@ void Game::updateAudio()
 {
     resources.update();
     if (screen != Screen::Playing)
+        resources.playMenuMusic();
+    else if (state == State::Won || state == State::Lost)
         resources.stopMusic();
     else if (paused)
         resources.pauseMusic();
@@ -170,7 +172,7 @@ void Game::resetLevel()
     }
 
     if (screen == Screen::Playing)
-        resources.playMusic(level);
+        resources.playLevelMusic(level);
 }
 
 void Game::applyBlast(b2Vec2 center, float radius, float damage, float impulse)
